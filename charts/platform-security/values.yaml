@@ -5,3 +5,9 @@ ingressNamespace: ingress-nginx
 dnsNamespace: kube-system
 dnsLabels:
   k8s-app: kube-dns
+# Kind hostNetwork ingress talks to backends from node/docker IPs, not the
+# ingress-nginx pod network — namespaceSelector alone is not enough.
+kindIngressCIDRs:
+  - 172.18.0.0/16
+  - 10.0.0.0/8
+  - 192.168.0.0/16
