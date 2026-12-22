@@ -56,32 +56,7 @@ spec:
         - protocol: TCP
           port: 8002
 ---
-# Allow scrape of app pods from monitoring namespace (pairs with allow-prometheus-to-app)
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-metrics-from-monitoring
-  namespace: {{ $app }}
-spec:
-  podSelector:
-    matchExpressions:
-      - key: app.kubernetes.io/name
-        operator: In
-        values: ["auth-service", "api-service", "worker-service"]
-  policyTypes: ["Ingress"]
-  ingress:
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: {{ $mon }}
-      ports:
-        - protocol: TCP
-          port: 8000
-        - protocol: TCP
-          port: 8001
-        - protocol: TCP
-          port: 8002
----
+# App-side scrape allow lives only in charts/platform-security (allow-metrics-from-monitoring).
 # Intra-namespace traffic for Prometheus / Grafana / Alertmanager / operator
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

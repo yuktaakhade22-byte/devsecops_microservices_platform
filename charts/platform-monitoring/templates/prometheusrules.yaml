@@ -10,17 +10,34 @@ spec:
   groups:
     - name: platform.availability
       rules:
+        # up==0 covers scrape failure while the series exists; when replicas are
+        # scaled to 0 the up series disappears, so also alert on kube-state-metrics.
         - alert: PlatformServiceDown
           expr: |
-            up{namespace="{{ .Values.appNamespace }}", job=~"auth-service|api-service|worker-service"} == 0
+            (
+              up{namespace="{{ .Values.appNamespace }}", job=~"auth-service|api-service|worker-service"} == 0
+            )
+            or
+            (
+              kube_deployment_spec_replicas{
+                namespace="{{ .Values.appNamespace }}",
+                deployment=~"auth-service|api-service|worker-service"
+              } == 0
+            )
+            or
+            (
+              absent(up{namespace="{{ .Values.appNamespace }}", job="auth-service"})
+              or absent(up{namespace="{{ .Values.appNamespace }}", job="api-service"})
+              or absent(up{namespace="{{ .Values.appNamespace }}", job="worker-service"})
+            )
           for: {{ .Values.alerts.serviceDownFor }}
           labels:
             severity: critical
           annotations:
-            summary: "Platform scrape target down ({{ "{{" }} $labels.job {{ "}}" }})"
+            summary: "Platform service unavailable"
             description: >-
-              Prometheus cannot scrape {{ "{{" }} $labels.job {{ "}}" }} in namespace
-              {{ .Values.appNamespace }} for {{ .Values.alerts.serviceDownFor }}.
+              A platform service in {{ .Values.appNamespace }} is down (scrape failed,
+              deployment scaled to 0, or up series absent) for {{ .Values.alerts.serviceDownFor }}.
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
