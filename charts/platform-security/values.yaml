@@ -1,5 +1,6 @@
 appNamespace: app
 dataNamespace: data
+monitoringNamespace: monitoring
 ingressNamespace: ingress-nginx
 dnsNamespace: kube-system
 dnsLabels:

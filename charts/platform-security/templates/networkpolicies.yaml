@@ -1,5 +1,6 @@
 {{- $app := .Values.appNamespace -}}
 {{- $data := .Values.dataNamespace -}}
+{{- $mon := .Values.monitoringNamespace -}}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -86,13 +87,39 @@ spec:
         - protocol: TCP
           port: 8000
 ---
+# auth → PostgreSQL only
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-app-to-data
+  name: allow-auth-to-postgres
   namespace: {{ $app }}
 spec:
-  podSelector: {}
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: auth-service
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $data }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgresql
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+# api → PostgreSQL + RabbitMQ
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-api-to-data
+  namespace: {{ $app }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: api-service
   policyTypes: ["Egress"]
   egress:
     - to:
@@ -116,6 +143,40 @@ spec:
         - protocol: TCP
           port: 5672
 ---
+# worker → PostgreSQL + RabbitMQ
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-worker-to-data
+  namespace: {{ $app }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: worker-service
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $data }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgresql
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $data }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: rabbitmq
+      ports:
+        - protocol: TCP
+          port: 5672
+---
+# PostgreSQL accepts auth + api + worker
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -131,10 +192,16 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: {{ $app }}
+          podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: ["auth-service", "api-service", "worker-service"]
       ports:
         - protocol: TCP
           port: 5432
 ---
+# RabbitMQ accepts api + worker only (not auth)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -150,6 +217,54 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: {{ $app }}
+          podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: ["api-service", "worker-service"]
       ports:
         - protocol: TCP
           port: 5672
+---
+# Prometheus scrapes /metrics on auth (8001), api (8000), worker (8002)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-metrics-from-monitoring
+  namespace: {{ $app }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: ["auth-service", "api-service", "worker-service"]
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $mon }}
+      ports:
+        - protocol: TCP
+          port: 8000
+        - protocol: TCP
+          port: 8001
+        - protocol: TCP
+          port: 8002
+---
+# Worker health probes (kubelet → :8002) and same-port metrics path stay reachable.
+# Calico typically allows host→pod for kubelet; this also covers in-cluster probe sources.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-worker-probes
+  namespace: {{ $app }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: worker-service
+  policyTypes: ["Ingress"]
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8002
