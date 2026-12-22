@@ -1,9 +1,8 @@
 resource "helm_release" "kube_prometheus_stack" {
   name = "kube-prometheus-stack"
-  # OCI avoids flaky GitHub release-asset downloads via the HTTPS helm repo index
-  repository       = "oci://ghcr.io/prometheus-community/charts"
-  chart            = "kube-prometheus-stack"
-  version          = var.kube_prometheus_stack_version
+  # Vendored chart — WSL often times out on GitHub release-assets / HTTPS helm repo.
+  # Refresh: helm pull oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack --version 94.5.0 -d charts/
+  chart            = "${path.module}/charts/kube-prometheus-stack-${var.kube_prometheus_stack_version}.tgz"
   namespace        = "monitoring"
   create_namespace = false
   wait             = true
