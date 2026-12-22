@@ -1,58 +1,101 @@
 #!/usr/bin/env bash
 # Prove RBAC and NetworkPolicy denials. Requires a live cluster (KUBECONFIG).
-set -euo pipefail
-: "${KUBECONFIG:?}"
+# Continues through all checks; exits 1 only if any FAIL or ERROR.
+set -uo pipefail
+
+: "${KUBECONFIG:?KUBECONFIG must be set}"
+
+FAILS=0
+ERRORS=0
+
+pass() { printf 'PASS  %s (expected=%s actual=%s)\n' "$1" "$2" "$3"; }
+fail() { printf 'FAIL  %s (expected=%s actual=%s)\n' "$1" "$2" "$3"; FAILS=$((FAILS + 1)); }
+error() { printf 'ERROR %s: %s\n' "$1" "$2"; ERRORS=$((ERRORS + 1)); }
+
+if ! command -v kubectl >/dev/null 2>&1; then
+  error "kubectl" "command not found"
+  echo "prove-security: ${FAILS} fail(s), ${ERRORS} error(s)"
+  exit 1
+fi
+
+# kubectl auth can-i prints "yes"/"no" and exits 1 for "no" — do not use set -e around it.
+check_can_i() {
+  local desc="$1" expected="$2"
+  shift 2
+  local actual rc=0
+  actual="$(kubectl auth can-i "$@" 2>/dev/null)" || rc=$?
+  actual="$(printf '%s' "$actual" | tr -d '\r' | awk 'NF{print; exit}')"
+  if [[ -z "$actual" ]]; then
+    error "$desc" "kubectl auth can-i returned empty (exit ${rc})"
+    return
+  fi
+  if [[ "$actual" == "$expected" ]]; then
+    pass "$desc" "$expected" "$actual"
+  else
+    fail "$desc" "$expected" "$actual"
+  fi
+}
 
 echo "== RBAC: workload SAs must NOT read Secrets (kubelet mounts them) =="
 for sa in auth-service api-service worker-service; do
-  kubectl auth can-i list secrets -n app --as="system:serviceaccount:app:${sa}" | grep -qx no
-  kubectl auth can-i get secret platform-auth -n app --as="system:serviceaccount:app:${sa}" | grep -qx no
-  kubectl auth can-i get secret platform-api -n app --as="system:serviceaccount:app:${sa}" | grep -qx no
-  kubectl auth can-i get secret platform-jwt -n app --as="system:serviceaccount:app:${sa}" | grep -qx no
+  check_can_i "SA ${sa} list secrets" no list secrets -n app --as="system:serviceaccount:app:${sa}"
+  check_can_i "SA ${sa} get platform-auth" no get secret platform-auth -n app --as="system:serviceaccount:app:${sa}"
+  check_can_i "SA ${sa} get platform-api" no get secret platform-api -n app --as="system:serviceaccount:app:${sa}"
+  check_can_i "SA ${sa} get platform-jwt" no get secret platform-jwt -n app --as="system:serviceaccount:app:${sa}"
 done
-kubectl auth can-i get secret platform-postgres -n data --as=system:serviceaccount:data:postgresql | grep -qx no
-kubectl auth can-i get secret platform-rabbitmq -n data --as=system:serviceaccount:data:rabbitmq | grep -qx no
+check_can_i "SA postgresql get platform-postgres" no get secret platform-postgres -n data --as=system:serviceaccount:data:postgresql
+check_can_i "SA rabbitmq get platform-rabbitmq" no get secret platform-rabbitmq -n data --as=system:serviceaccount:data:rabbitmq
 
 echo "== RBAC: workload SAs must NOT access kube-system pods =="
-kubectl auth can-i get pods -n kube-system --as=system:serviceaccount:app:auth-service | grep -qx no
+check_can_i "SA auth-service get pods in kube-system" no get pods -n kube-system --as=system:serviceaccount:app:auth-service
 
 echo "== RBAC: platform-operator is read-only on pods/logs/deployments, not Secrets =="
-kubectl auth can-i get pods -n app --as=system:serviceaccount:app:platform-operator | grep -qx yes
-kubectl auth can-i list pods -n app --as=system:serviceaccount:app:platform-operator | grep -qx yes
-kubectl auth can-i get pods/log -n app --as=system:serviceaccount:app:platform-operator | grep -qx yes
-kubectl auth can-i get deployments.apps -n app --as=system:serviceaccount:app:platform-operator | grep -qx yes
-kubectl auth can-i list deployments.apps -n app --as=system:serviceaccount:app:platform-operator | grep -qx yes
-kubectl auth can-i get secret platform-auth -n app --as=system:serviceaccount:app:platform-operator | grep -qx no
-kubectl auth can-i create pods -n app --as=system:serviceaccount:app:platform-operator | grep -qx no
-kubectl auth can-i delete deployments.apps -n app --as=system:serviceaccount:app:platform-operator | grep -qx no
+check_can_i "operator get pods" yes get pods -n app --as=system:serviceaccount:app:platform-operator
+check_can_i "operator list pods" yes list pods -n app --as=system:serviceaccount:app:platform-operator
+check_can_i "operator get pods/log" yes get pods/log -n app --as=system:serviceaccount:app:platform-operator
+check_can_i "operator get deployments" yes get deployments.apps -n app --as=system:serviceaccount:app:platform-operator
+check_can_i "operator list deployments" yes list deployments.apps -n app --as=system:serviceaccount:app:platform-operator
+check_can_i "operator get secret platform-auth" no get secret platform-auth -n app --as=system:serviceaccount:app:platform-operator
+check_can_i "operator create pods" no create pods -n app --as=system:serviceaccount:app:platform-operator
+check_can_i "operator delete deployments" no delete deployments.apps -n app --as=system:serviceaccount:app:platform-operator
+
+# NetworkPolicy probe: expect connection failure (blocked). Creation/tool failures are ERROR.
+run_netprobe() {
+  local name="$1" desc="$2" url="$3"
+  local out rc=0
+
+  kubectl -n app delete pod "$name" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+
+  out="$(kubectl -n app run "$name" --restart=Never --image=busybox:1.36 \
+    --overrides="$(printf '%s' "{\"spec\":{\"securityContext\":{\"runAsNonRoot\":true,\"runAsUser\":65532,\"seccompProfile\":{\"type\":\"RuntimeDefault\"}},\"containers\":[{\"name\":\"$name\",\"image\":\"busybox:1.36\",\"command\":[\"wget\",\"-T\",\"3\",\"-qO-\",\"$url\"],\"securityContext\":{\"allowPrivilegeEscalation\":false,\"capabilities\":{\"drop\":[\"ALL\"]},\"runAsNonRoot\":true,\"runAsUser\":65532}}]}}")" \
+    --rm -i --quiet 2>&1)" || rc=$?
+
+  kubectl -n app delete pod "$name" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+
+  if [[ $rc -eq 0 ]]; then
+    fail "$desc" "blocked (non-zero)" "reached (exit 0)"
+    return
+  fi
+
+  # kubectl/API/admission/image failures — not evidence of NetworkPolicy
+  if printf '%s' "$out" | grep -Eqi \
+    'error when creating|Error from server|Forbidden|Unauthorized|Unable to connect|image pull|ErrImage|Invalid|admission webhook|no matches for kind|NotFound.*(deploy|namespace)|unknown flag'; then
+    error "$desc" "probe pod could not run: $(printf '%s' "$out" | tr '\n' ' ' | head -c 200)"
+    return
+  fi
+
+  pass "$desc" "blocked (non-zero)" "blocked (exit ${rc})"
+}
 
 echo "== NetworkPolicy: random pod in app cannot reach postgresql =="
-# Expect timeout/failure (non-zero). Use short timeout.
-set +e
-kubectl -n app delete pod netprobe --ignore-not-found --wait=false >/dev/null 2>&1
-kubectl -n app run netprobe --restart=Never --image=busybox:1.36 \
-  --overrides='{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":65532,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"netprobe","image":"busybox:1.36","command":["wget","-T","3","-qO-","postgresql.data.svc.cluster.local:5432"],"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"runAsNonRoot":true,"runAsUser":65532}}]}}' \
-  --rm -i --quiet
-rc=$?
-set -e
-if [[ $rc -eq 0 ]]; then
-  echo "FAIL: unexpected success reaching postgres from unapproved pod" >&2
+run_netprobe netprobe "netprobe to postgresql:5432" "postgresql.data.svc.cluster.local:5432"
+
+echo "== NetworkPolicy: app must not reach kubernetes API from a probe pod =="
+run_netprobe netprobe2 "netprobe to kubernetes.default.svc" "https://kubernetes.default.svc"
+
+echo "prove-security: ${FAILS} fail(s), ${ERRORS} error(s)"
+if [[ "$FAILS" -gt 0 || "$ERRORS" -gt 0 ]]; then
   exit 1
 fi
-echo "blocked as expected (exit ${rc})"
-
-echo "== NetworkPolicy: app must not reach kube-system API from a probe pod =="
-set +e
-kubectl -n app delete pod netprobe2 --ignore-not-found --wait=false >/dev/null 2>&1
-kubectl -n app run netprobe2 --restart=Never --image=busybox:1.36 \
-  --overrides='{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":65532,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"netprobe2","image":"busybox:1.36","command":["wget","-T","3","-qO-","https://kubernetes.default.svc"],"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"runAsNonRoot":true,"runAsUser":65532}}]}}' \
-  --rm -i --quiet
-rc=$?
-set -e
-if [[ $rc -eq 0 ]]; then
-  echo "FAIL: unexpected success reaching kubernetes API" >&2
-  exit 1
-fi
-echo "blocked as expected (exit ${rc})"
-
 echo "prove-security: OK"
+exit 0
