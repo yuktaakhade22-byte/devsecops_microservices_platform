@@ -44,16 +44,22 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/rabbitmq
+          # Exec diagnostics often exceed the default 1s timeout on low-RAM Kind
+          # (broker needs ~30s to boot); kubelet then SIGTERMs → AMQPConnectionError.
           readinessProbe:
-            exec:
-              command: ["rabbitmq-diagnostics", "-q", "ping"]
-            initialDelaySeconds: 10
+            tcpSocket:
+              port: amqp
+            initialDelaySeconds: 25
             periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
           livenessProbe:
-            exec:
-              command: ["rabbitmq-diagnostics", "-q", "ping"]
-            initialDelaySeconds: 30
+            tcpSocket:
+              port: amqp
+            initialDelaySeconds: 90
             periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           securityContext:
