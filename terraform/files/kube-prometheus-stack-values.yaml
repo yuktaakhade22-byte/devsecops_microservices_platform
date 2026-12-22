@@ -16,16 +16,30 @@ grafana:
       label: grafana_dashboard
       labelValue: "1"
       searchNamespace: ALL
+  # Grafana 13 apiserver startup is slow and memory-heavy on Kind (~6 GiB WSL)
   resources:
     requests:
-      cpu: 25m
-      memory: 64Mi
+      cpu: 50m
+      memory: 256Mi
     limits:
       cpu: 500m
-      memory: 512Mi
+      memory: 1Gi
   livenessProbe:
+    httpGet:
+      path: /api/health
+      port: 3000
     initialDelaySeconds: 300
+    periodSeconds: 15
+    timeoutSeconds: 5
     failureThreshold: 10
+  readinessProbe:
+    httpGet:
+      path: /api/health
+      port: 3000
+    initialDelaySeconds: 120
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 18
 
 prometheus:
   prometheusSpec:

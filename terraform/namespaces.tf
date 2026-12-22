@@ -23,14 +23,20 @@ locals {
       "limits.memory"   = "2Gi"
       pods              = "8"
     }
-    # kube-prometheus-stack + reloaders/sidecars; LimitRange defaults add up fast
+    # kube-prometheus-stack + Grafana 13 + reloaders/sidecars
     monitoring = {
       "requests.cpu"    = "2"
       "requests.memory" = "2Gi"
       "limits.cpu"      = "3"
-      "limits.memory"   = "3Gi"
+      "limits.memory"   = "4Gi"
       pods              = "40"
     }
+  }
+  # Grafana 13 needs >512Mi; keep app/data capped.
+  limit_range_max = {
+    app        = { cpu = "500m", memory = "512Mi" }
+    data       = { cpu = "500m", memory = "512Mi" }
+    monitoring = { cpu = "1", memory = "1Gi" }
   }
 }
 
@@ -67,8 +73,8 @@ resource "kubernetes_limit_range_v1" "defaults" {
         memory = "32Mi"
       }
       max = {
-        cpu    = "500m"
-        memory = "512Mi"
+        cpu    = local.limit_range_max[each.key].cpu
+        memory = local.limit_range_max[each.key].memory
       }
     }
   }
