@@ -12,8 +12,8 @@
 | `automountServiceAccountToken: false` | ServiceAccounts + Deployments / StatefulSets |
 | Read-only operator Role (pods, pods/log, deployments) | `charts/platform-security/templates/operator-rbac.yaml` |
 | PSS restricted (`app`/`data`); privileged (`monitoring`) | `terraform/namespaces.tf` |
-| Default-deny NetworkPolicies + DNS / ingress / data allows | `charts/platform-security` |
-| Metrics scrape from `monitoring` + monitoring default-deny | `charts/platform-monitoring` |
+| Default-deny; auth→Postgres; api/worker→Postgres+RabbitMQ; metrics+worker probes | `charts/platform-security` |
+| Monitoring default-deny + Prometheus egress to app | `charts/platform-monitoring` |
 | TLS path routing `/auth` + `/api` only (worker not exposed) | `charts/platform-ingress` |
 | OpenAPI docs disabled; JWT RS256; bcrypt demo password hash | app code + deploy-time Secrets |
 | Deploy-time Secrets only (never committed) | `scripts/helm-deploy.sh` |
