@@ -93,7 +93,7 @@ Linux/WSL: `scripts/docker-up.sh` / `docker-down.sh`. Digests: `config/image-dig
 ```bash
 cd terraform
 terraform init
-terraform apply   # Kind 3-node, Calico, cert-manager, NGINX, namespaces, kube-prometheus-stack
+terraform apply   # Kind 1 CP + 1 worker, Calico, cert-manager, NGINX, namespaces, kube-prometheus-stack
 
 export KUBECONFIG="$(terraform output -raw kubeconfig_path)"
 cd ..
@@ -182,7 +182,8 @@ Supported stables published **≥ 2 weeks** before this date. Kind node image di
 
 ### Phase 3 — Security
 
-- Per-workload ServiceAccount; Roles `get` on named Secrets only; no automounted tokens.
+- Per-workload ServiceAccount with **empty** Role rules and `automountServiceAccountToken: false` (Secrets via kubelet mount only — no API `get`).
+- Read-only `platform-operator` Role in `app` (pods, pods/log, deployments).
 - PSS restricted on `app`/`data`; default-deny NetworkPolicies + explicit allows.
 - Proof script: `scripts/prove-security.sh` (not run on authoring host — no Kind).
 
@@ -191,6 +192,13 @@ Supported stables published **≥ 2 weeks** before this date. Kind node image di
 - kube-prometheus-stack **94.5.0**; `charts/platform-monitoring` for ServiceMonitors, dashboard ConfigMap, PrometheusRules, monitoring NPs.
 - Alerts: availability, CPU vs limit, memory vs limit. Runbook: `docs/observability.md`.
 - `monitoring` PSS **privileged** for node-exporter.
+- Low-RAM defaults: Prometheus retention **6h**, reduced requests/limits (see `terraform/files/kube-prometheus-stack-values.yaml`).
+
+### Sizing (8 GiB host / ~6 GiB WSL)
+
+- Kind: **1 control-plane + 1 worker**; app/data charts use **replicaCount/replicas: 1**.
+- Namespace quotas sized for steady load plus one RollingUpdate surge (`maxUnavailable: 0`, `maxSurge: 1`).
+- LimitRange caps containers at 500m CPU / 512Mi memory.
 
 ### Phase 5 — Documents
 
@@ -201,8 +209,8 @@ Supported stables published **≥ 2 weeks** before this date. Kind node image di
 
 | Check                         | Status |
 |-------------------------------|--------|
-| terraform fmt / validate      | Ran OK (Phase 4) |
-| helm lint (all charts)        | Ran OK (Phase 4) |
+| terraform fmt / validate      | Ran OK (low-RAM / RBAC pass) |
+| helm lint (all charts)        | Ran OK (low-RAM / RBAC pass) |
 | pytest / pip-audit            | Ran in earlier phases / CI design |
 | Kind apply / prove-security   | **Not run** — Docker/WSL unavailable |
 | Live Trivy image scans locally| **Not run** — same; CI configured to scan |

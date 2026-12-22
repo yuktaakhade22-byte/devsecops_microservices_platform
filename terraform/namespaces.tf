@@ -6,6 +6,31 @@ locals {
     data       = "restricted"
     monitoring = "privileged"
   }
+  # Quotas fit 1 CP + 1 worker Kind on ~6 GiB WSL, with headroom for
+  # RollingUpdate maxUnavailable=0 / maxSurge=1 (one extra app pod briefly).
+  quota = {
+    app = {
+      "requests.cpu"    = "1"
+      "requests.memory" = "512Mi"
+      "limits.cpu"      = "3"
+      "limits.memory"   = "2Gi"
+      pods              = "12"
+    }
+    data = {
+      "requests.cpu"    = "500m"
+      "requests.memory" = "512Mi"
+      "limits.cpu"      = "2"
+      "limits.memory"   = "2Gi"
+      pods              = "8"
+    }
+    monitoring = {
+      "requests.cpu"    = "1"
+      "requests.memory" = "1Gi"
+      "limits.cpu"      = "2"
+      "limits.memory"   = "2Gi"
+      pods              = "25"
+    }
+  }
 }
 
 resource "kubernetes_namespace_v1" "ns" {
@@ -33,16 +58,16 @@ resource "kubernetes_limit_range_v1" "defaults" {
     limit {
       type = "Container"
       default = {
-        cpu    = "200m"
-        memory = "256Mi"
+        cpu    = "100m"
+        memory = "128Mi"
       }
       default_request = {
-        cpu    = "50m"
-        memory = "64Mi"
+        cpu    = "25m"
+        memory = "32Mi"
       }
       max = {
-        cpu    = "1"
-        memory = "1Gi"
+        cpu    = "500m"
+        memory = "512Mi"
       }
     }
   }
@@ -59,13 +84,7 @@ resource "kubernetes_resource_quota_v1" "compute" {
   }
 
   spec {
-    hard = {
-      "requests.cpu"    = "4"
-      "requests.memory" = "8Gi"
-      "limits.cpu"      = "8"
-      "limits.memory"   = "16Gi"
-      pods              = "40"
-    }
+    hard = local.quota[each.key]
   }
 
   depends_on = [kubernetes_namespace_v1.ns]

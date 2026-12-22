@@ -5,16 +5,13 @@ metadata:
   namespace: {{ include "api-service.namespace" . }}
 automountServiceAccountToken: false
 ---
+# Empty rules: secrets are mounted by the kubelet; the pod must not API-read Secrets.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: {{ include "api-service.name" . }}
   namespace: {{ include "api-service.namespace" . }}
-rules:
-  - apiGroups: [""]
-    resources: ["secrets"]
-    resourceNames: ["platform-api", "platform-jwt"]
-    verbs: ["get"]
+rules: []
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

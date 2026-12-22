@@ -4,7 +4,7 @@
 
 | Piece | Where |
 |-------|--------|
-| kube-prometheus-stack **94.5.0** | Terraform `helm_release` → `monitoring` |
+| kube-prometheus-stack **94.5.0** (retention **6h**, low RAM requests) | Terraform `helm_release` → `monitoring` |
 | ServiceMonitors (auth/api/worker `/metrics`) | `charts/platform-monitoring` |
 | Grafana dashboard ConfigMap (`grafana_dashboard=1`) | same chart |
 | Alerts: availability, CPU, memory | `PrometheusRule` in same chart |

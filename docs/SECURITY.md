@@ -8,8 +8,9 @@
 | Read-only root FS, drop ALL caps, no privilege escalation, seccomp RuntimeDefault | chart values + Docker run flags |
 | Digest-pinned bases / Trivy / data images | `config/image-digests.env` |
 | CI: tests, pip-audit, Trivy secret/config/image, helm lint | `.github/workflows/ci.yml` |
-| ServiceAccount per workload; Role `get` on named Secrets only | `charts/*/templates/rbac.yaml` |
-| `automountServiceAccountToken: false` | Deployments / StatefulSets |
+| ServiceAccount per workload; Role with **empty** rules (no Secret API access) | `charts/*/templates/rbac.yaml` |
+| `automountServiceAccountToken: false` | ServiceAccounts + Deployments / StatefulSets |
+| Read-only operator Role (pods, pods/log, deployments) | `charts/platform-security/templates/operator-rbac.yaml` |
 | PSS restricted (`app`/`data`); privileged (`monitoring`) | `terraform/namespaces.tf` |
 | Default-deny NetworkPolicies + DNS / ingress / data allows | `charts/platform-security` |
 | Metrics scrape from `monitoring` + monitoring default-deny | `charts/platform-monitoring` |
@@ -79,7 +80,7 @@ Enable API server encryption at rest, for example:
 2. Mount it on the API server (`--encryption-provider-config=...`).
 3. Run `kube-apiserver` rewrite / `kubectl get secrets --all-namespaces -o json | kubectl replace -f -` style re-encrypt after enablement (follow your distro’s procedure).
 4. Prefer a **cloud KMS** or HSM-backed provider so master keys are not only files on disk.
-5. Encrypt etcd backups; restrict who can `kubectl get secret` via RBAC (already least-privilege for workloads; tighten human/admin roles in prod).
+5. Encrypt etcd backups; restrict who can `kubectl get secret` via RBAC (workloads have empty Roles — no Secret API access; bind humans to `platform-operator` or tighter admin roles in prod).
 
 Document the cluster’s encryption status in your runbook before go-live; this Kind lab does **not** claim encryption at rest.
 

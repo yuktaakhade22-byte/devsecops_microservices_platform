@@ -5,16 +5,13 @@ metadata:
   namespace: {{ include "postgresql.namespace" . }}
 automountServiceAccountToken: false
 ---
+# Empty rules: secrets are mounted by the kubelet; the pod must not API-read Secrets.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: {{ include "postgresql.name" . }}
   namespace: {{ include "postgresql.namespace" . }}
-rules:
-  - apiGroups: [""]
-    resources: ["secrets"]
-    resourceNames: ["platform-postgres"]
-    verbs: ["get"]
+rules: []
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

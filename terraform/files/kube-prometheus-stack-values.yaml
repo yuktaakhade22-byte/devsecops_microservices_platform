@@ -1,4 +1,4 @@
-# Kind-friendly kube-prometheus-stack defaults. No admin password here —
+# Low-RAM Kind defaults (~6 GiB WSL). No admin password here —
 # chart generates one; retrieve with kubectl get secret.
 grafana:
   persistence:
@@ -11,23 +11,23 @@ grafana:
       searchNamespace: ALL
   resources:
     requests:
-      cpu: 50m
-      memory: 128Mi
+      cpu: 25m
+      memory: 64Mi
     limits:
-      cpu: 500m
-      memory: 512Mi
+      cpu: 200m
+      memory: 256Mi
 
 prometheus:
   prometheusSpec:
-    retention: 24h
-    scrapeInterval: 30s
+    retention: 6h
+    scrapeInterval: 60s
     resources:
       requests:
-        cpu: 100m
-        memory: 256Mi
+        cpu: 50m
+        memory: 128Mi
       limits:
-        cpu: 500m
-        memory: 1Gi
+        cpu: 300m
+        memory: 384Mi
     # Discover ServiceMonitors / PrometheusRules outside the Helm release labels
     serviceMonitorSelectorNilUsesHelmValues: false
     serviceMonitorNamespaceSelector: {}
@@ -36,31 +36,40 @@ prometheus:
     ruleSelectorNilUsesHelmValues: false
     ruleNamespaceSelector: {}
 
-alertmanager:
-  enabled: true
-  alertmanagerSpec:
-    resources:
-      requests:
-        cpu: 20m
-        memory: 64Mi
-      limits:
-        cpu: 200m
-        memory: 256Mi
-
-prometheus-node-exporter:
-  resources:
-    requests:
-      cpu: 20m
-      memory: 32Mi
-    limits:
-      cpu: 100m
-      memory: 128Mi
-
-kube-state-metrics:
+prometheusOperator:
   resources:
     requests:
       cpu: 20m
       memory: 64Mi
     limits:
       cpu: 200m
-      memory: 256Mi
+      memory: 128Mi
+
+alertmanager:
+  enabled: true
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 100m
+        memory: 128Mi
+
+prometheus-node-exporter:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      cpu: 50m
+      memory: 64Mi
+
+kube-state-metrics:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi

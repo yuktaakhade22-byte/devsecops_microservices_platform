@@ -26,7 +26,7 @@ resource "kind_cluster" "this" {
       }
     }
 
-    node { role = "worker" }
+    # 1 control-plane + 1 worker — sized for ~6 GiB WSL / 8 GiB host RAM
     node { role = "worker" }
   }
 }
