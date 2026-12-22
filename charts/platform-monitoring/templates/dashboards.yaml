@@ -23,7 +23,7 @@ data:
           "id": 1,
           "targets": [
             {
-              "expr": "sum by (job) (rate(http_requests_total{namespace=\"{{ .Values.appNamespace }}\"}[5m]))",
+              "expr": "sum by (job) (rate(http_requests_total{job=~\"auth-service|api-service|worker-service\"}[5m]))",
               "legendFormat": "{{ "{{" }} job {{ "}}" }}",
               "refId": "A"
             }
@@ -38,7 +38,7 @@ data:
           "id": 2,
           "targets": [
             {
-              "expr": "histogram_quantile(0.95, sum by (le, job) (rate(http_request_duration_seconds_bucket{namespace=\"{{ .Values.appNamespace }}\"}[5m])))",
+              "expr": "histogram_quantile(0.95, sum by (le, job) (rate(http_request_duration_seconds_bucket{job=~\"auth-service|api-service|worker-service\"}[5m])))",
               "legendFormat": "p95 {{ "{{" }} job {{ "}}" }}",
               "refId": "A"
             }
@@ -48,13 +48,13 @@ data:
         },
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+          "fieldConfig": { "defaults": { "unit": "reqps", "noValue": "0" }, "overrides": [] },
           "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
           "id": 3,
           "targets": [
             {
-              "expr": "sum by (status) (rate(http_requests_total{namespace=\"{{ .Values.appNamespace }}\", status=~\"5..\"}[5m]))",
-              "legendFormat": "{{ "{{" }} status {{ "}}" }}",
+              "expr": "sum by (job) (rate(http_requests_total{job=~\"auth-service|api-service|worker-service\", status=~\"5..\"}[5m])) or sum by (job) (rate(http_requests_total{job=~\"auth-service|api-service|worker-service\"}[5m]) * 0)",
+              "legendFormat": "{{ "{{" }} job {{ "}}" }} 5xx",
               "refId": "A"
             }
           ],
@@ -68,7 +68,7 @@ data:
           "id": 4,
           "targets": [
             {
-              "expr": "sum by (status) (rate(worker_jobs_processed_total{namespace=\"{{ .Values.appNamespace }}\"}[5m]))",
+              "expr": "sum by (status) (rate(worker_jobs_processed_total{job=\"worker-service\"}[5m]))",
               "legendFormat": "{{ "{{" }} status {{ "}}" }}",
               "refId": "A"
             }
@@ -83,7 +83,7 @@ data:
           "id": 5,
           "targets": [
             {
-              "expr": "sum by (pod, container) (rate(container_cpu_usage_seconds_total{namespace=\"{{ .Values.appNamespace }}\", container=~\"auth|api|worker\"}[5m])) / sum by (pod, container) (container_spec_cpu_quota{namespace=\"{{ .Values.appNamespace }}\", container=~\"auth|api|worker\"} / container_spec_cpu_period{namespace=\"{{ .Values.appNamespace }}\", container=~\"auth|api|worker\"})",
+              "expr": "sum by (pod, container) (rate(container_cpu_usage_seconds_total{namespace=\"{{ .Values.appNamespace }}\", pod=~\"auth-service.*|api-service.*|worker-service.*\", container=~\"auth|api|worker\"}[5m])) / sum by (pod, container) (container_spec_cpu_quota{namespace=\"{{ .Values.appNamespace }}\", pod=~\"auth-service.*|api-service.*|worker-service.*\", container=~\"auth|api|worker\"} / container_spec_cpu_period{namespace=\"{{ .Values.appNamespace }}\", pod=~\"auth-service.*|api-service.*|worker-service.*\", container=~\"auth|api|worker\"})",
               "legendFormat": "{{ "{{" }} pod {{ "}}" }}/{{ "{{" }} container {{ "}}" }}",
               "refId": "A"
             }
@@ -98,7 +98,7 @@ data:
           "id": 6,
           "targets": [
             {
-              "expr": "sum by (pod, container) (container_memory_working_set_bytes{namespace=\"{{ .Values.appNamespace }}\", container=~\"auth|api|worker\"}) / sum by (pod, container) (container_spec_memory_limit_bytes{namespace=\"{{ .Values.appNamespace }}\", container=~\"auth|api|worker\"})",
+              "expr": "sum by (pod, container) (container_memory_working_set_bytes{namespace=\"{{ .Values.appNamespace }}\", pod=~\"auth-service.*|api-service.*|worker-service.*\", container=~\"auth|api|worker\"}) / clamp_min(sum by (pod, container) (container_spec_memory_limit_bytes{namespace=\"{{ .Values.appNamespace }}\", pod=~\"auth-service.*|api-service.*|worker-service.*\", container=~\"auth|api|worker\"}), 1)",
               "legendFormat": "{{ "{{" }} pod {{ "}}" }}/{{ "{{" }} container {{ "}}" }}",
               "refId": "A"
             }
@@ -114,5 +114,5 @@ data:
       "timezone": "browser",
       "title": "Platform services",
       "uid": "platform-services",
-      "version": 1
+      "version": 2
     }
