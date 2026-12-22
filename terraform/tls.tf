@@ -7,6 +7,7 @@ resource "null_resource" "selfsigned_issuer" {
   }
 
   provisioner "local-exec" {
+    interpreter = ["/bin/bash", "-c"]
     environment = {
       KUBECONFIG = kind_cluster.this.kubeconfig_path
     }

@@ -6,6 +6,7 @@ resource "null_resource" "calico" {
   }
 
   provisioner "local-exec" {
+    interpreter = ["/bin/bash", "-c"]
     environment = {
       KUBECONFIG = kind_cluster.this.kubeconfig_path
     }
