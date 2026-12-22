@@ -23,12 +23,12 @@ locals {
       "limits.memory"   = "2Gi"
       pods              = "8"
     }
-    # kube-prometheus-stack + Grafana 13 + reloaders/sidecars
+    # kube-prometheus-stack + reloaders/sidecars
     monitoring = {
       "requests.cpu"    = "2"
       "requests.memory" = "2Gi"
       "limits.cpu"      = "3"
-      "limits.memory"   = "4Gi"
+      "limits.memory"   = "3Gi"
       pods              = "40"
     }
   }
