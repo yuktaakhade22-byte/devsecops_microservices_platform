@@ -24,4 +24,11 @@ override.tf.json
 .terraformrc
 terraform.rc
 terraform/devsecops-config
+
+# Local / generated clutter
 Untitled
+deploy/
+*.egg-info/
+docs/screenshots/raw/
+docs/scans/trivy-*.json
+docs/scans/smoke-last.txt

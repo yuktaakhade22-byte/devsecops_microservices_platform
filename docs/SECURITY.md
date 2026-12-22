@@ -31,7 +31,7 @@
 
 | Finding | Fix / status |
 |---------|----------------|
-| Local image Trivy not executed on authoring host | Docker Engine / WSL unavailable; CI runs Trivy on image tars and uploads reports even on failure. |
+| Local image Trivy (WSL) | **api** and **auth** scanned (Trivy 0.77, `--image-src docker`): **0 HIGH/CRITICAL** (ignore-unfixed) — `docs/scans/trivy-api.json`, `trivy-auth.json`. **worker** scan pending (DB download); CI still runs full image scan on push. |
 | Base OS CVEs (possible on slim/alpine) | Prefer digest bumps; track under `docs/scans/`. Do not claim clean without a report. |
 | Secret scanner in CI | Blocks on committed secrets under the repo (skips `.git`, `.venv`, `docs/scans`). |
 

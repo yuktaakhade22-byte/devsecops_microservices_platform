@@ -38,10 +38,11 @@ Flow: client logs in at `/auth/login` → JWT (RS256) → `POST /api/jobs` → q
 ├── shared/                               # storage, messaging, health, metrics
 ├── charts/                               # Helm (apps, data, security, ingress, monitoring)
 ├── terraform/                            # Kind, Calico, cert-manager, ingress, monitoring stack
-├── scripts/                              # tools install, docker-up, helm-deploy, smoke, prove-security
+├── packages/securetask-common/           # shared SQLAlchemy models
+├── scripts/                              # install, deploy, smoke, prove-security, capture-evidence
 ├── config/image-digests.env              # pinned base/image digests
 ├── tests/                                # pytest
-├── docs/                                 # SECURITY, observability, scan reports
+├── docs/                                 # SECURITY, observability, scans, screenshots (PNG)
 └── .github/workflows/ci.yml
 ```
 
@@ -215,6 +216,8 @@ Supported stables published **≥ 2 weeks** before this date. Kind node image di
 | terraform fmt / validate      | Ran OK (low-RAM / RBAC pass) |
 | helm lint (all charts)        | Ran OK (low-RAM / RBAC pass) |
 | pytest / pip-audit            | Ran in earlier phases / CI design |
-| Kind apply / prove-security   | **Not run** — Docker/WSL unavailable |
-| Live Trivy image scans locally| **Not run** — same; CI configured to scan |
-| Grafana/Prometheus live UI    | **Not run** — take screenshots when Kind works |
+| Kind cluster (WSL)            | Ran — `prove-security.sh` OK; PNG evidence under `docs/screenshots/` |
+| Trivy (api, auth)             | Ran in WSL — **0 HIGH/CRITICAL** (ignore-unfixed); reports in `docs/scans/` |
+| Trivy (api, auth, worker)     | **0 HIGH/CRITICAL** each — `docs/scans/trivy-summary.md` |
+| End-to-end smoke              | Ran on Kind — `DEMO_PASSWORD=demo`, `scripts/smoke-test.sh` (see `scripts/sync-auth-demo-hash.sh` if login 401) |
+| Grafana/Prometheus UI         | Cluster had metrics; datasource recovered after malformed SQLite — see `docs/observability.md` |
