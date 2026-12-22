@@ -194,7 +194,7 @@ Supported stables published **≥ 2 weeks** before this date. Kind node image di
 - kube-prometheus-stack **94.5.0**; `charts/platform-monitoring` for ServiceMonitors, dashboard ConfigMap, PrometheusRules, monitoring NPs.
 - Alerts: availability, CPU vs limit, memory vs limit. Runbook: `docs/observability.md`.
 - `monitoring` PSS **privileged** for node-exporter.
-- Low-RAM defaults: Prometheus retention **6h**, reduced requests/limits (see `terraform/files/kube-prometheus-stack-values.yaml`).
+- Low-RAM defaults: Prometheus retention **6h**, no PVC, Kind control-plane scrapes disabled, reloader resources set; monitoring quota **2 CPU / 2 GiB** requests (sidecars + LimitRange).
 
 ### Sizing (8 GiB host / ~6 GiB WSL)
 

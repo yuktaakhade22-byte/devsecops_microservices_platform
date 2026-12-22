@@ -6,7 +6,9 @@ resource "helm_release" "kube_prometheus_stack" {
   namespace        = "monitoring"
   create_namespace = false
   wait             = true
-  timeout          = 900
+  timeout          = 1200
+  cleanup_on_fail  = true
+  atomic           = false
 
   values = [
     file("${path.module}/files/kube-prometheus-stack-values.yaml")
@@ -14,6 +16,8 @@ resource "helm_release" "kube_prometheus_stack" {
 
   depends_on = [
     kubernetes_namespace_v1.ns,
+    kubernetes_resource_quota_v1.compute,
+    kubernetes_limit_range_v1.defaults,
     null_resource.calico,
   ]
 }

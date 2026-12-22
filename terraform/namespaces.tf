@@ -23,12 +23,13 @@ locals {
       "limits.memory"   = "2Gi"
       pods              = "8"
     }
+    # kube-prometheus-stack + reloaders/sidecars; LimitRange defaults add up fast
     monitoring = {
-      "requests.cpu"    = "1"
-      "requests.memory" = "1Gi"
-      "limits.cpu"      = "2"
-      "limits.memory"   = "2Gi"
-      pods              = "25"
+      "requests.cpu"    = "2"
+      "requests.memory" = "2Gi"
+      "limits.cpu"      = "4"
+      "limits.memory"   = "4Gi"
+      pods              = "40"
     }
   }
 }

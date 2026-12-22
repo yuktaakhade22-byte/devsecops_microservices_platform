@@ -1,7 +1,14 @@
 # Low-RAM Kind defaults (~6 GiB WSL). No admin password here —
 # chart generates one; retrieve with kubectl get secret.
+#
+# Kind has no reachable kube-scheduler / controller-manager / etcd / kube-proxy
+# metrics endpoints — disable those scrapes so targets are not stuck Down and
+# the install stays light.
+
 grafana:
   persistence:
+    enabled: false
+  testFramework:
     enabled: false
   sidecar:
     dashboards:
@@ -19,8 +26,12 @@ grafana:
 
 prometheus:
   prometheusSpec:
+    replicas: 1
     retention: 6h
     scrapeInterval: 60s
+    walCompression: true
+    # Avoid PVC binding waits on a fresh Kind cluster
+    storageSpec: {}
     resources:
       requests:
         cpu: 50m
@@ -44,10 +55,20 @@ prometheusOperator:
     limits:
       cpu: 200m
       memory: 128Mi
+  prometheusConfigReloader:
+    resources:
+      requests:
+        cpu: 5m
+        memory: 16Mi
+      limits:
+        cpu: 50m
+        memory: 32Mi
 
 alertmanager:
   enabled: true
   alertmanagerSpec:
+    replicas: 1
+    storage: {}
     resources:
       requests:
         cpu: 10m
@@ -73,3 +94,13 @@ kube-state-metrics:
     limits:
       cpu: 100m
       memory: 128Mi
+
+# Control-plane component scrapes do not work on Kind (no secure ports exposed)
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
