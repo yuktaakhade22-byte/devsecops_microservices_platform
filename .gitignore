@@ -23,4 +23,5 @@ override.tf.json
 *_override.tf.json
 .terraformrc
 terraform.rc
+terraform/devsecops-config
 Untitled

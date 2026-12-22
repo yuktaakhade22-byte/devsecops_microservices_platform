@@ -3,8 +3,6 @@ kind: Ingress
 metadata:
   name: platform
   namespace: {{ .Values.namespace }}
-  annotations:
-    cert-manager.io/cluster-issuer: {{ .Values.tls.clusterIssuer | quote }}
 spec:
   ingressClassName: {{ .Values.ingressClassName }}
   tls:

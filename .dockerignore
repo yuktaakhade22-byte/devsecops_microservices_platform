@@ -1,6 +1,7 @@
 .env
 .env.*
 keys/
+terraform/
 *.pem
 .git/
 .gitignore
