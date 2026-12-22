@@ -1,117 +1,209 @@
 # DevSecOps Microservices Platform
 
-Three **FastAPI** services with **PostgreSQL** job storage and **RabbitMQ** work queue: authenticate, enqueue text jobs, and process them asynchronously.
+Local Kind-based platform: three FastAPI services (auth, API, worker), PostgreSQL, RabbitMQ, TLS ingress, NetworkPolicies, and Prometheus/Grafana — with CI that tests, lints Helm, and scans deps/secrets/images/config.
+
+## Architecture
+
+```
+                     TLS (cert-manager self-signed)
+                              |
+                    F5 NGINX Ingress (/auth, /api)
+                              |
+              +---------------+---------------+
+              |                               |
+        auth-service :8001              api-service :8000
+              |                               |
+              +--------→ PostgreSQL ←---------+
+                                              |
+                                         RabbitMQ
+                                              |
+                                       worker-service :8002
+
+  monitoring: kube-prometheus-stack + ServiceMonitors → /metrics
+```
+
+| Namespace   | Workloads                                      | PSS          |
+|-------------|------------------------------------------------|--------------|
+| `app`       | auth, api, worker, ingress routes              | restricted   |
+| `data`      | PostgreSQL, RabbitMQ                           | restricted   |
+| `monitoring`| Prometheus, Grafana, Alertmanager, exporters   | privileged   |
+
+Flow: client logs in at `/auth/login` → JWT (RS256) → `POST /api/jobs` → queue → worker uppercases text → status `done`.
 
 ## Layout
 
 ```
 .
-├── shared/                       # storage, messaging, health, metrics, logging
-├── services/
-│   ├── auth-service/             # port 8001 + Dockerfile
-│   ├── api-service/              # port 8000 + Dockerfile
-│   └── worker-service/           # port 8002 + Dockerfile
-├── scripts/generate_keys_and_env.py
-├── tests/                        # pytest (starts Postgres + RabbitMQ via testcontainers)
-├── docs/scans/                   # pip-audit and Trivy reports
-├── requirements.txt
-├── requirements-dev.txt
-└── .env.example
+├── services/{auth,api,worker}-service/   # FastAPI apps + Dockerfiles
+├── shared/                               # storage, messaging, health, metrics
+├── charts/                               # Helm (apps, data, security, ingress, monitoring)
+├── terraform/                            # Kind, Calico, cert-manager, ingress, monitoring stack
+├── scripts/                              # tools install, docker-up, helm-deploy, smoke, prove-security
+├── config/image-digests.env              # pinned base/image digests
+├── tests/                                # pytest
+├── docs/                                 # SECURITY, observability, scan reports
+└── .github/workflows/ci.yml
 ```
 
 ## Prerequisites
 
-- Windows 10/11 (**PowerShell**)
-- Python 3.12 recommended
-- **Docker Desktop** (running) for tests and container deployment
+- **WSL2 Ubuntu 24.04** + **Docker Engine** (preferred for Kind)
+- Python **3.12**
+- Tools (pinned): Terraform **1.17.3**, Kind **0.33.0**, kubectl **1.37.3**, Helm **3.22.2** — `scripts/install-tools.sh`
 
-## Local Python setup
+## Setup
+
+### Python (Windows or Linux)
 
 ```powershell
 cd D:\OneDrive\Desktop\DevSecOps_Microservices_Platform
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 $env:DEMO_PASSWORD = "demo"
 python scripts\generate_keys_and_env.py
 ```
 
-Edit `.env` with your `DATABASE_URL` and `RABBITMQ_URL`, then load env:
+Copy `.env.example` → `.env` if needed; fill `DATABASE_URL` / `RABBITMQ_URL`. Never commit `.env`, `keys/`, or kubeconfig.
 
-```powershell
-Get-Content .env | ForEach-Object {
-  if ($_ -match '^\s*#' -or $_ -match '^\s*$') { return }
-  $name, $value = $_ -split '=', 2
-  Set-Item -Path "Env:$name" -Value $value
-}
+### Cluster tools (Ubuntu 24.04)
+
+```bash
+chmod +x scripts/install-tools.sh
+./scripts/install-tools.sh
 ```
 
-Run three terminals with `uvicorn` (same as before, ports 8000/8001/8002). See **Step 5** below for full Docker-based run commands.
+## Deployment
 
-## Tests
+### Docker CLI only (no Compose)
 
-Requires Docker (testcontainers pull `postgres` and `rabbitmq` images):
+```powershell
+# PowerShell — requires Docker
+$env:POSTGRES_PASSWORD = "..."
+$env:RABBITMQ_PASSWORD = "..."
+$env:DEMO_PASSWORD = "..."
+.\scripts\docker-up.ps1
+.\scripts\docker-down.ps1
+```
+
+Linux/WSL: `scripts/docker-up.sh` / `docker-down.sh`. Digests: `config/image-digests.env`.
+
+### Kind + Helm
+
+```bash
+cd terraform
+terraform init
+terraform apply   # Kind 3-node, Calico, cert-manager, NGINX, namespaces, kube-prometheus-stack
+
+export KUBECONFIG="$(terraform output -raw kubeconfig_path)"
+cd ..
+
+# Build + load images, then:
+export POSTGRES_PASSWORD=... RABBITMQ_PASSWORD=... AUTH_DEMO_PASSWORD_HASH=...
+./scripts/helm-deploy.sh
+```
+
+Ingress host: `platform.local` (add to `/etc/hosts` → Kind control-plane IP). Paths: `/auth`, `/api` only.
+
+Grafana/Prometheus port-forward: see `docs/observability.md`.
+
+## Usage
+
+Smoke path (login → job → done):
+
+```bash
+export DEMO_PASSWORD=...
+./scripts/smoke-test.sh
+# or against ingress:
+# AUTH_URL=https://platform.local API_URL=https://platform.local ./scripts/smoke-test.sh
+```
+
+Manual:
+
+```bash
+TOKEN=$(curl -fsS -X POST "$AUTH_URL/auth/login" \
+  -H 'Content-Type: application/json' \
+  -d "{\"username\":\"demo\",\"password\":\"$DEMO_PASSWORD\"}" | jq -r .access_token)
+
+curl -fsS -X POST "$API_URL/api/jobs" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"text":"hello"}'
+```
+
+Health: `/health/live`, `/health/ready`. Metrics: `/metrics`. OpenAPI docs are disabled.
+
+## Testing
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
 pytest -q
 ```
 
-## Security scans
+With Docker, tests use testcontainers (Postgres + RabbitMQ). Without Docker, fixtures may fall back to SQLite / file queue for local runs only.
+
+### CI (GitHub Actions)
+
+`.github/workflows/ci.yml` runs: pytest, pip-audit, Trivy secret + config + image (0.77.0 by digest), terraform fmt/validate, helm lint, Docker smoke with masked ephemeral secrets.
+
+### Local scans
 
 ```powershell
-pip install -r requirements-dev.txt
-New-Item -ItemType Directory -Force -Path docs\scans | Out-Null
-pip-audit -r requirements.txt -f json -o docs\scans\pip-audit.json
 pip-audit -r requirements.txt -o docs\scans\pip-audit.txt
-
-# Trivy >= 0.58.2 (GHSA-xcq4-m2r3-cmrj, CVE-2024-35192). Prefer local image scans only.
-$trivyVersion = "0.59.0"
-docker run --rm aquasec/trivy:$trivyVersion version
-docker build -f services/api-service/Dockerfile -t platform-api:scan .
-docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:$trivyVersion image --severity HIGH,CRITICAL --ignore-unfixed --format json -o /dev/stdout platform-api:scan > docs\scans\trivy-api.json
+# Image Trivy when Docker works — see docs/scans/README.md (Trivy 0.77.0 digest in config/image-digests.env)
 ```
 
-## Step 5 — Docker (no Compose)
+## Security
 
-Build from repo root. Secrets and keys are passed at `docker run` time, not baked into images.
+See **[docs/SECURITY.md](docs/SECURITY.md)** for controls, findings, residual risks, secrets encryption, and screenshots to capture.
 
-Use `scripts/docker-up.ps1` / `scripts/docker-down.ps1` (Docker CLI only). Passwords come from environment variables.
+Prove NetworkPolicy/RBAC denials (live cluster):
 
-## Decisions — tool and chart pins (2026-12-22)
+```bash
+./scripts/prove-security.sh
+```
 
-Versions chosen as currently supported stables, published **≥ 2 weeks** before this date, checked on official release pages. Kind node image is digest-pinned from the kind v0.33.0 notes. Helm provider 3.x uses nested `kubernetes = { ... }` and `set = [ { ... } ]`. See `scripts/install-tools.sh` and `terraform/`.
+## Decisions
 
-## Decisions — CI (2026-12-22)
+### Tool and chart pins (2026-12-22)
 
-`.github/workflows/ci.yml` uses `contents: read`, actions pinned to commit SHAs, Trivy **0.77.0** by digest (config/secret/image), Docker CLI smoke test with ephemeral secrets (`::add-mask::`), and Trivy image reports uploaded even when the scan step fails.
+Supported stables published **≥ 2 weeks** before this date. Kind node image digest-pinned (kind v0.33.0). Helm provider 3.x nested `kubernetes` / `set` blocks. See `scripts/install-tools.sh` and `terraform/variables.tf`.
 
-## Decisions — Phase 4 Observability (2026-12-22)
+### Phase 1 — Docker / CI
 
-- **kube-prometheus-stack 94.5.0** (published ≥2 weeks before this date) via Terraform in `monitoring`.
-- ServiceMonitors, Grafana dashboard ConfigMap, PrometheusRules, and monitoring NetworkPolicies in `charts/platform-monitoring`.
-- Alerts cover scrape availability, CPU vs limit, and memory vs limit for auth/api/worker.
-- `monitoring` namespace uses PSS **privileged** (node-exporter); `app`/`data` stay **restricted**.
-- Runbook: `docs/observability.md` (Kind apply not run here — Docker/Kind unavailable on authoring host).
+- Runtime vs dev requirements split; multi-stage non-root (UID 10001) images with HEALTHCHECK.
+- Digests in `config/image-digests.env`; run `--read-only`, `--cap-drop ALL`, `no-new-privileges`.
+- CI covers tests, deps, secret/image/config scans, helm lint.
 
-## Decisions — Phase 3 Security (2026-12-22)
+### Phase 2 — Cluster / Helm
 
-- One ServiceAccount per workload; Roles limited to `get` on named Secrets; tokens not auto-mounted.
-- Namespaces enforce Pod Security **restricted** (`monitoring` is privileged as of Phase 4).
-- Default-deny NetworkPolicies in `app`/`data` with explicit allows for DNS, ingress→auth/api, and app→postgres/rabbitmq.
-- Proof commands: `scripts/prove-security.sh` (requires a live cluster).
+- Charts for postgresql, rabbitmq, auth/api/worker, TLS ingress (`/auth` + `/api`).
+- Secrets created only at deploy time (`scripts/helm-deploy.sh`).
+- cert-manager `ClusterIssuer` `platform-selfsigned` for local TLS.
 
-## Decisions — Phase 2 Helm / Kind (2026-12-22)
+### Phase 3 — Security
 
-- Separate charts under `charts/` for postgresql, rabbitmq, auth/api/worker, and TLS ingress (`/auth` + `/api` only).
-- Secrets are created at deploy time by `scripts/helm-deploy.sh` (never committed).
-- Local TLS via cert-manager `ClusterIssuer` `platform-selfsigned` (Terraform `tls.tf`).
-- Kind apply requires working Docker Engine; charts are linted in CI regardless.
+- Per-workload ServiceAccount; Roles `get` on named Secrets only; no automounted tokens.
+- PSS restricted on `app`/`data`; default-deny NetworkPolicies + explicit allows.
+- Proof script: `scripts/prove-security.sh` (not run on authoring host — no Kind).
 
-## Decisions — Phase 1 Docker (2026-12-22)
+### Phase 4 — Observability
 
-- Runtime deps only in `requirements.txt`; tests/tools in `requirements-dev.txt` so images stay small.
-- App containers: multi-stage, UID 10001, HEALTHCHECK, digest-pinned Python base; run with `--read-only`, `--cap-drop ALL`, `no-new-privileges`.
-- Postgres/RabbitMQ/Trivy digests live in `config/image-digests.env`.
-- Linux/WSL entrypoint: `scripts/docker-up.sh` + `scripts/smoke-test.sh`.
+- kube-prometheus-stack **94.5.0**; `charts/platform-monitoring` for ServiceMonitors, dashboard ConfigMap, PrometheusRules, monitoring NPs.
+- Alerts: availability, CPU vs limit, memory vs limit. Runbook: `docs/observability.md`.
+- `monitoring` PSS **privileged** for node-exporter.
+
+### Phase 5 — Documents
+
+- This README: architecture, setup, deployment, usage, testing, decisions.
+- `docs/SECURITY.md`: findings, fixes, remaining risks, secrets at rest / production secret management, screenshot checklist.
+
+## Honest status (authoring host)
+
+| Check                         | Status |
+|-------------------------------|--------|
+| terraform fmt / validate      | Ran OK (Phase 4) |
+| helm lint (all charts)        | Ran OK (Phase 4) |
+| pytest / pip-audit            | Ran in earlier phases / CI design |
+| Kind apply / prove-security   | **Not run** — Docker/WSL unavailable |
+| Live Trivy image scans locally| **Not run** — same; CI configured to scan |
+| Grafana/Prometheus live UI    | **Not run** — take screenshots when Kind works |
