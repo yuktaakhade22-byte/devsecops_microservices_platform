@@ -15,5 +15,6 @@ resource "helm_release" "cert_manager" {
     }
   ]
 
+  # After Calico + nodes Ready (kind wait_for_ready=false)
   depends_on = [null_resource.calico]
 }

@@ -12,5 +12,8 @@ resource "helm_release" "kube_prometheus_stack" {
     file("${path.module}/files/kube-prometheus-stack-values.yaml")
   ]
 
-  depends_on = [kubernetes_namespace_v1.ns]
+  depends_on = [
+    kubernetes_namespace_v1.ns,
+    null_resource.calico,
+  ]
 }

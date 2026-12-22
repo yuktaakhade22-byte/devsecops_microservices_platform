@@ -178,7 +178,9 @@ Supported stables published **≥ 2 weeks** before this date. Kind node image di
 
 - Charts for postgresql, rabbitmq, auth/api/worker, TLS ingress (`/auth` + `/api`).
 - Secrets created only at deploy time (`scripts/helm-deploy.sh`).
-- cert-manager `ClusterIssuer` `platform-selfsigned` for local TLS.
+- cert-manager `ClusterIssuer` `platform-selfsigned` via `kubectl` after cert-manager is Ready (not `kubernetes_manifest` — that fails plan on a fresh machine).
+- Kind `wait_for_ready=false` with default CNI off; Calico then waits for nodes Ready before Helm releases.
+- NGINX Ingress on the control-plane node with a control-plane taint toleration.
 
 ### Phase 3 — Security
 

@@ -33,6 +33,18 @@ resource "helm_release" "nginx_ingress" {
     {
       name  = "controller.nodeSelector.kubernetes\\.io/hostname"
       value = "${var.cluster_name}-control-plane"
+    },
+    {
+      name  = "controller.tolerations[0].key"
+      value = "node-role.kubernetes.io/control-plane"
+    },
+    {
+      name  = "controller.tolerations[0].operator"
+      value = "Exists"
+    },
+    {
+      name  = "controller.tolerations[0].effect"
+      value = "NoSchedule"
     }
   ]
 

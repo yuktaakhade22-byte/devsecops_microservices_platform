@@ -1,7 +1,8 @@
 resource "kind_cluster" "this" {
-  name           = var.cluster_name
-  node_image     = var.node_image
-  wait_for_ready = true
+  name       = var.cluster_name
+  node_image = var.node_image
+  # Default CNI is disabled; nodes stay NotReady until Calico is applied.
+  wait_for_ready = false
 
   kind_config {
     kind        = "Cluster"
