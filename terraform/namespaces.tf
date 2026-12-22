@@ -27,8 +27,8 @@ locals {
     monitoring = {
       "requests.cpu"    = "2"
       "requests.memory" = "2Gi"
-      "limits.cpu"      = "4"
-      "limits.memory"   = "4Gi"
+      "limits.cpu"      = "3"
+      "limits.memory"   = "3Gi"
       pods              = "40"
     }
   }
