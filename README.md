@@ -86,3 +86,10 @@ Versions chosen as currently supported stables, published **≥ 2 weeks** before
 ## Decisions — CI (2026-12-22)
 
 `.github/workflows/ci.yml` uses `contents: read`, actions pinned to commit SHAs, Trivy **0.77.0** by digest (config/secret/image), Docker CLI smoke test with ephemeral secrets (`::add-mask::`), and Trivy image reports uploaded even when the scan step fails.
+
+## Decisions — Phase 1 Docker (2026-12-22)
+
+- Runtime deps only in `requirements.txt`; tests/tools in `requirements-dev.txt` so images stay small.
+- App containers: multi-stage, UID 10001, HEALTHCHECK, digest-pinned Python base; run with `--read-only`, `--cap-drop ALL`, `no-new-privileges`.
+- Postgres/RabbitMQ/Trivy digests live in `config/image-digests.env`.
+- Linux/WSL entrypoint: `scripts/docker-up.sh` + `scripts/smoke-test.sh`.

@@ -130,8 +130,15 @@ for ($i = 0; $i -lt 60; $i++) {
 }
 if (-not $ready) { throw "RabbitMQ did not become ready in time" }
 
+$Secure = @(
+    "--read-only",
+    "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m",
+    "--cap-drop", "ALL",
+    "--security-opt", "no-new-privileges:true"
+)
+
 Write-Host "Starting application services..."
-docker run -d --name platform-auth --network $Network -p 8001:8001 `
+docker run -d --name platform-auth --network $Network -p 8001:8001 @Secure `
     -e DATABASE_URL=$DbUrl `
     -e JWT_ISSUER=$JwtIssuer `
     -e JWT_AUDIENCE=$JwtAudience `
@@ -146,7 +153,7 @@ docker run -d --name platform-auth --network $Network -p 8001:8001 `
     -v "${PublicKey}:/keys/jwt_public.pem:ro" `
     platform-auth:local | Out-Null
 
-docker run -d --name platform-api --network $Network -p 8000:8000 `
+docker run -d --name platform-api --network $Network -p 8000:8000 @Secure `
     -e DATABASE_URL=$DbUrl `
     -e RABBITMQ_URL=$MqUrl `
     -e JWT_ISSUER=$JwtIssuer `
@@ -156,7 +163,7 @@ docker run -d --name platform-api --network $Network -p 8000:8000 `
     -v "${PublicKey}:/keys/jwt_public.pem:ro" `
     platform-api:local | Out-Null
 
-docker run -d --name platform-worker --network $Network -p 8002:8002 `
+docker run -d --name platform-worker --network $Network -p 8002:8002 @Secure `
     -e DATABASE_URL=$DbUrl `
     -e RABBITMQ_URL=$MqUrl `
     -e RABBITMQ_RECONNECT_SECONDS=2 `
