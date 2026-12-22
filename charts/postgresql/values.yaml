@@ -1,0 +1,40 @@
+image:
+  repository: postgres
+  tag: "16.16-alpine3.24"
+  digest: "sha256:a57ffd0e539298e6b2e911f39ca6346960ab643ab641953477396810638ff8bb"
+
+fullname: data
+fullnameOverride: ""
+nameOverride: ""
+
+auth:
+  existingSecret: platform-postgres
+  usernameKey: username
+  passwordKey: password
+  databaseKey: database
+
+persistence:
+  enabled: true
+  size: 5Gi
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 999
+  runAsGroup: 999
+  fsGroup: 999
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: false
+  capabilities:
+    drop: ["ALL"]
+
+service:
+  port: 5432

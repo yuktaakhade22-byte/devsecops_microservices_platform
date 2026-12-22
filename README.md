@@ -87,6 +87,13 @@ Versions chosen as currently supported stables, published **≥ 2 weeks** before
 
 `.github/workflows/ci.yml` uses `contents: read`, actions pinned to commit SHAs, Trivy **0.77.0** by digest (config/secret/image), Docker CLI smoke test with ephemeral secrets (`::add-mask::`), and Trivy image reports uploaded even when the scan step fails.
 
+## Decisions — Phase 2 Helm / Kind (2026-12-22)
+
+- Separate charts under `charts/` for postgresql, rabbitmq, auth/api/worker, and TLS ingress (`/auth` + `/api` only).
+- Secrets are created at deploy time by `scripts/helm-deploy.sh` (never committed).
+- Local TLS via cert-manager `ClusterIssuer` `platform-selfsigned` (Terraform `tls.tf`).
+- Kind apply requires working Docker Engine; charts are linted in CI regardless.
+
 ## Decisions — Phase 1 Docker (2026-12-22)
 
 - Runtime deps only in `requirements.txt`; tests/tools in `requirements-dev.txt` so images stay small.

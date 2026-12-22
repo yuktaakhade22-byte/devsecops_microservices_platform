@@ -59,11 +59,10 @@ jobs:
 
       - name: Helm lint
         run: |
-          if compgen -G "charts/*/Chart.yaml" >/dev/null; then
-            helm lint charts/*
-          else
-            echo "No Helm charts present yet; lint step reserved for Phase 2 charts."
-          fi
+          set -euo pipefail
+          for chart in charts/*/; do
+            helm lint "$chart"
+          done
 
       - name: Trivy config scan
         run: >

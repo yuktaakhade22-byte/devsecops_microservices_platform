@@ -1,0 +1,18 @@
+namespace: app
+host: platform.local
+
+tls:
+  secretName: platform-tls
+  clusterIssuer: platform-selfsigned
+
+auth:
+  serviceName: auth-service
+  servicePort: 8001
+  path: /auth
+
+api:
+  serviceName: api-service
+  servicePort: 8000
+  path: /api
+
+ingressClassName: nginx

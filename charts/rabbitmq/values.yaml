@@ -1,0 +1,36 @@
+image:
+  repository: rabbitmq
+  tag: "4.4.2-alpine"
+  digest: "sha256:cc812525e662c68f142fe53766206191c78a0c19de646d126b18a37dd9cb9d6a"
+
+namespace: data
+
+auth:
+  existingSecret: platform-rabbitmq
+  usernameKey: username
+  passwordKey: password
+
+persistence:
+  enabled: true
+  size: 2Gi
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 999
+  fsGroup: 999
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: false
+  capabilities:
+    drop: ["ALL"]
+
+service:
+  port: 5672

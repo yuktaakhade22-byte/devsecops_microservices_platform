@@ -1,0 +1,46 @@
+image:
+  repository: platform-worker
+  tag: local
+  digest: ""
+  pullPolicy: IfNotPresent
+
+namespace: app
+replicaCount: 1
+
+service:
+  port: 8002
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+probes:
+  liveness:
+    path: /health/live
+    initialDelaySeconds: 5
+    periodSeconds: 10
+  readiness:
+    path: /health/ready
+    initialDelaySeconds: 5
+    periodSeconds: 5
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+env:
+  RABBITMQ_RECONNECT_SECONDS: "2"
+  LOG_LEVEL: INFO
+
+secrets:
+  existingSecret: platform-worker
+  databaseUrlKey: database-url
+  rabbitmqUrlKey: rabbitmq-url

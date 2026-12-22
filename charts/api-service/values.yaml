@@ -1,0 +1,51 @@
+image:
+  repository: platform-api
+  tag: local
+  digest: ""
+  pullPolicy: IfNotPresent
+
+namespace: app
+replicaCount: 1
+
+service:
+  port: 8000
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+probes:
+  liveness:
+    path: /health/live
+    initialDelaySeconds: 5
+    periodSeconds: 10
+  readiness:
+    path: /health/ready
+    initialDelaySeconds: 5
+    periodSeconds: 5
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+env:
+  JWT_ISSUER: devsecops-platform
+  JWT_AUDIENCE: devsecops-api
+  LOG_LEVEL: INFO
+
+secrets:
+  existingSecret: platform-api
+  databaseUrlKey: database-url
+  rabbitmqUrlKey: rabbitmq-url
+
+jwtKeys:
+  existingSecret: platform-jwt
+  publicKeyPath: /keys/jwt_public.pem

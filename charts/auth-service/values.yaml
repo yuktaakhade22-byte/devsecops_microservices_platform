@@ -1,0 +1,55 @@
+image:
+  repository: platform-auth
+  tag: local
+  digest: ""
+  pullPolicy: IfNotPresent
+
+namespace: app
+replicaCount: 1
+
+service:
+  port: 8001
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+probes:
+  liveness:
+    path: /health/live
+    initialDelaySeconds: 5
+    periodSeconds: 10
+  readiness:
+    path: /health/ready
+    initialDelaySeconds: 5
+    periodSeconds: 5
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+env:
+  JWT_ISSUER: devsecops-platform
+  JWT_AUDIENCE: devsecops-api
+  JWT_EXPIRE_MINUTES: "15"
+  AUTH_DEMO_USERNAME: demo
+  AUTH_DEMO_USER_ID: demo-user-1
+  LOG_LEVEL: INFO
+
+secrets:
+  existingSecret: platform-auth
+  databaseUrlKey: database-url
+  passwordHashKey: password-hash
+
+jwtKeys:
+  existingSecret: platform-jwt
+  privateKeyPath: /keys/jwt_private.pem
+  publicKeyPath: /keys/jwt_public.pem
