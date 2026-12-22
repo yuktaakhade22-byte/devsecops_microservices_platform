@@ -66,6 +66,7 @@ run_netprobe() {
 
   kubectl -n app delete pod "$name" --ignore-not-found --wait=false >/dev/null 2>&1 || true
 
+  rc=0
   out="$(kubectl -n app run "$name" --restart=Never --image=busybox:1.36 \
     --overrides="$(printf '%s' "{\"spec\":{\"securityContext\":{\"runAsNonRoot\":true,\"runAsUser\":65532,\"seccompProfile\":{\"type\":\"RuntimeDefault\"}},\"containers\":[{\"name\":\"$name\",\"image\":\"busybox:1.36\",\"command\":[\"wget\",\"-T\",\"3\",\"-qO-\",\"$url\"],\"securityContext\":{\"allowPrivilegeEscalation\":false,\"capabilities\":{\"drop\":[\"ALL\"]},\"runAsNonRoot\":true,\"runAsUser\":65532}}]}}")" \
     --rm -i --quiet 2>&1)" || rc=$?
