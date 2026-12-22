@@ -61,40 +61,63 @@ check_can_i "operator get secrets/platform-auth" no get secrets/platform-auth -n
 check_can_i "operator create pods" no create pods -n app --as=system:serviceaccount:app:platform-operator
 check_can_i "operator delete deployments" no delete deployments.apps -n app --as=system:serviceaccount:app:platform-operator
 
-# NetworkPolicy probe: expect connection failure (blocked). Creation/tool failures are ERROR.
+# NetworkPolicy probe. expect=blocked|allowed. Creation/tool failures are ERROR.
 run_netprobe() {
-  local name="$1" desc="$2" url="$3"
+  local ns="$1" name="$2" desc="$3" expect="$4"
+  shift 4
   local out rc=0
+  local cmd_json
 
-  kubectl -n app delete pod "$name" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+  kubectl -n "$ns" delete pod "$name" --ignore-not-found --wait=false >/dev/null 2>&1 || true
 
+  # "$@" is the container command argv as separate words
+  cmd_json="$(printf '%s\n' "$@" | jq -R . | jq -s -c .)"
   rc=0
-  out="$(kubectl -n app run "$name" --restart=Never --image=busybox:1.36 \
-    --overrides="$(printf '%s' "{\"spec\":{\"securityContext\":{\"runAsNonRoot\":true,\"runAsUser\":65532,\"seccompProfile\":{\"type\":\"RuntimeDefault\"}},\"containers\":[{\"name\":\"$name\",\"image\":\"busybox:1.36\",\"command\":[\"wget\",\"-T\",\"3\",\"-qO-\",\"$url\"],\"securityContext\":{\"allowPrivilegeEscalation\":false,\"capabilities\":{\"drop\":[\"ALL\"]},\"runAsNonRoot\":true,\"runAsUser\":65532}}]}}")" \
+  out="$(kubectl -n "$ns" run "$name" --restart=Never --image=busybox:1.36 \
+    --overrides="$(jq -nc --argjson cmd "$cmd_json" \
+      '{spec:{securityContext:{runAsNonRoot:true,runAsUser:65532,seccompProfile:{type:"RuntimeDefault"}},containers:[{name:"probe",image:"busybox:1.36",command:$cmd,securityContext:{allowPrivilegeEscalation:false,capabilities:{drop:["ALL"]},runAsNonRoot:true,runAsUser:65532}}]}}')" \
     --rm -i --quiet 2>&1)" || rc=$?
 
-  kubectl -n app delete pod "$name" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+  kubectl -n "$ns" delete pod "$name" --ignore-not-found --wait=false >/dev/null 2>&1 || true
 
-  if [[ $rc -eq 0 ]]; then
-    fail "$desc" "blocked (non-zero)" "reached (exit 0)"
-    return
-  fi
-
-  # kubectl/API/admission/image failures — not evidence of NetworkPolicy
   if printf '%s' "$out" | grep -Eqi \
-    'error when creating|Error from server|Forbidden|Unauthorized|Unable to connect|image pull|ErrImage|Invalid|admission webhook|no matches for kind|NotFound.*(deploy|namespace)|unknown flag'; then
+    'error when creating|Error from server|Forbidden|Unauthorized|Unable to connect to the server|image pull|ErrImage|Invalid|admission webhook|no matches for kind|unknown flag'; then
     error "$desc" "probe pod could not run: $(printf '%s' "$out" | tr '\n' ' ' | head -c 200)"
     return
   fi
 
-  pass "$desc" "blocked (non-zero)" "blocked (exit ${rc})"
+  if [[ "$expect" == "blocked" ]]; then
+    if [[ $rc -eq 0 ]]; then
+      fail "$desc" "blocked (non-zero)" "reached (exit 0)"
+    else
+      pass "$desc" "blocked (non-zero)" "blocked (exit ${rc})"
+    fi
+  elif [[ "$expect" == "allowed" ]]; then
+    if [[ $rc -eq 0 ]]; then
+      pass "$desc" "allowed (exit 0)" "allowed (exit 0)"
+    else
+      fail "$desc" "allowed (exit 0)" "failed (exit ${rc})"
+    fi
+  else
+    error "$desc" "invalid expect=${expect}"
+  fi
 }
 
 echo "== NetworkPolicy: random pod in app cannot reach postgresql =="
-run_netprobe netprobe "netprobe to postgresql:5432" "postgresql.data.svc.cluster.local:5432"
+run_netprobe app netprobe "netprobe to postgresql:5432" blocked \
+  wget -T 3 -qO- postgresql.data.svc.cluster.local:5432
 
 echo "== NetworkPolicy: app must not reach kubernetes API from a probe pod =="
-run_netprobe netprobe2 "netprobe to kubernetes.default.svc" "https://kubernetes.default.svc"
+run_netprobe app netprobe2 "netprobe to kubernetes.default.svc" blocked \
+  wget -T 3 -qO- https://kubernetes.default.svc
+
+echo "== NetworkPolicy: pod in default cannot reach api-service:8000 =="
+# Control: DNS works from default (probe plumbing + cluster DNS are healthy).
+run_netprobe default np-ctrl-dns "control: default pod can resolve api-service" allowed \
+  nslookup api-service.app.svc.cluster.local
+# Deny: destination NetworkPolicy blocks cross-namespace callers.
+run_netprobe default np-deny-api "default pod to api-service.app:8000" blocked \
+  wget -T 3 -qO- http://api-service.app.svc.cluster.local:8000/health/live
 
 echo "prove-security: ${FAILS} fail(s), ${ERRORS} error(s)"
 if [[ "$FAILS" -gt 0 || "$ERRORS" -gt 0 ]]; then

@@ -60,7 +60,33 @@ done
 
 NS_MON=monitoring
 
-helm upgrade --install platform-security charts/platform-security -n "$NS_APP"
+# HostNetwork NGINX on the control-plane sources backends from the node's
+# InternalIP and Calico tunnel IP — allow only those /32s (not pod CIDRs).
+CP_NODE="${CLUSTER_NAME}-control-plane"
+CP_INTERNAL_IP="$(kubectl get node "$CP_NODE" -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null || true)"
+CP_TUNNEL_IP="$(kubectl get node "$CP_NODE" -o jsonpath='{.metadata.annotations.projectcalico\.org/IPv4IPIPTunnelAddr}' 2>/dev/null || true)"
+if [[ -z "${CP_TUNNEL_IP}" ]]; then
+  CP_TUNNEL_IP="$(kubectl get node "$CP_NODE" -o jsonpath='{.metadata.annotations.projectcalico\.org/IPv4VXLANTunnelAddr}' 2>/dev/null || true)"
+fi
+INGRESS_CIDRS_JSON='[]'
+if command -v jq >/dev/null 2>&1; then
+  parts=()
+  [[ -n "${CP_INTERNAL_IP}" ]] && parts+=("${CP_INTERNAL_IP}/32")
+  [[ -n "${CP_TUNNEL_IP}" ]] && parts+=("${CP_TUNNEL_IP}/32")
+  if [[ "${#parts[@]}" -gt 0 ]]; then
+    INGRESS_CIDRS_JSON="$(printf '%s\n' "${parts[@]}" | jq -R . | jq -s -c .)"
+  fi
+else
+  echo "warning: jq not found; kindIngressCIDRs will be empty" >&2
+fi
+if [[ "$INGRESS_CIDRS_JSON" == '[]' ]]; then
+  echo "warning: could not resolve control-plane InternalIP/tunnel IP for kindIngressCIDRs" >&2
+else
+  echo "platform-security kindIngressCIDRs=${INGRESS_CIDRS_JSON}"
+fi
+
+helm upgrade --install platform-security charts/platform-security -n "$NS_APP" \
+  --set-json "kindIngressCIDRs=${INGRESS_CIDRS_JSON}"
 helm upgrade --install postgresql charts/postgresql -n "$NS_DATA"
 helm upgrade --install rabbitmq charts/rabbitmq -n "$NS_DATA"
 helm upgrade --install auth-service charts/auth-service -n "$NS_APP"

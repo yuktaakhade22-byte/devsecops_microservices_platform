@@ -81,7 +81,7 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: {{ .Values.ingressNamespace }}
-        {{- range .Values.kindIngressCIDRs }}
+        {{- range (.Values.kindIngressCIDRs | default list) }}
         - ipBlock:
             cidr: {{ . | quote }}
         {{- end }}
