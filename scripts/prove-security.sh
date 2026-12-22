@@ -19,14 +19,16 @@ if ! command -v kubectl >/dev/null 2>&1; then
 fi
 
 # kubectl auth can-i prints "yes"/"no" and exits 1 for "no" — do not use set -e around it.
+# Named resources must use TYPE/NAME (e.g. secrets/platform-auth), not "get secret NAME".
 check_can_i() {
   local desc="$1" expected="$2"
   shift 2
-  local actual rc=0
-  actual="$(kubectl auth can-i "$@" 2>/dev/null)" || rc=$?
-  actual="$(printf '%s' "$actual" | tr -d '\r' | awk 'NF{print; exit}')"
+  local out actual err rc=0
+  out="$(kubectl auth can-i "$@" 2>&1)" || rc=$?
+  actual="$(printf '%s' "$out" | tr -d '\r' | awk '/^(yes|no)$/{print; exit}')"
   if [[ -z "$actual" ]]; then
-    error "$desc" "kubectl auth can-i returned empty (exit ${rc})"
+    err="$(printf '%s' "$out" | tr '\n' ' ' | head -c 200)"
+    error "$desc" "kubectl auth can-i returned empty (exit ${rc})${err:+; ${err}}"
     return
   fi
   if [[ "$actual" == "$expected" ]]; then
@@ -39,12 +41,12 @@ check_can_i() {
 echo "== RBAC: workload SAs must NOT read Secrets (kubelet mounts them) =="
 for sa in auth-service api-service worker-service; do
   check_can_i "SA ${sa} list secrets" no list secrets -n app --as="system:serviceaccount:app:${sa}"
-  check_can_i "SA ${sa} get platform-auth" no get secret platform-auth -n app --as="system:serviceaccount:app:${sa}"
-  check_can_i "SA ${sa} get platform-api" no get secret platform-api -n app --as="system:serviceaccount:app:${sa}"
-  check_can_i "SA ${sa} get platform-jwt" no get secret platform-jwt -n app --as="system:serviceaccount:app:${sa}"
+  check_can_i "SA ${sa} get secrets/platform-auth" no get secrets/platform-auth -n app --as="system:serviceaccount:app:${sa}"
+  check_can_i "SA ${sa} get secrets/platform-api" no get secrets/platform-api -n app --as="system:serviceaccount:app:${sa}"
+  check_can_i "SA ${sa} get secrets/platform-jwt" no get secrets/platform-jwt -n app --as="system:serviceaccount:app:${sa}"
 done
-check_can_i "SA postgresql get platform-postgres" no get secret platform-postgres -n data --as=system:serviceaccount:data:postgresql
-check_can_i "SA rabbitmq get platform-rabbitmq" no get secret platform-rabbitmq -n data --as=system:serviceaccount:data:rabbitmq
+check_can_i "SA postgresql get secrets/platform-postgres" no get secrets/platform-postgres -n data --as=system:serviceaccount:data:postgresql
+check_can_i "SA rabbitmq get secrets/platform-rabbitmq" no get secrets/platform-rabbitmq -n data --as=system:serviceaccount:data:rabbitmq
 
 echo "== RBAC: workload SAs must NOT access kube-system pods =="
 check_can_i "SA auth-service get pods in kube-system" no get pods -n kube-system --as=system:serviceaccount:app:auth-service
@@ -55,7 +57,7 @@ check_can_i "operator list pods" yes list pods -n app --as=system:serviceaccount
 check_can_i "operator get pods/log" yes get pods/log -n app --as=system:serviceaccount:app:platform-operator
 check_can_i "operator get deployments" yes get deployments.apps -n app --as=system:serviceaccount:app:platform-operator
 check_can_i "operator list deployments" yes list deployments.apps -n app --as=system:serviceaccount:app:platform-operator
-check_can_i "operator get secret platform-auth" no get secret platform-auth -n app --as=system:serviceaccount:app:platform-operator
+check_can_i "operator get secrets/platform-auth" no get secrets/platform-auth -n app --as=system:serviceaccount:app:platform-operator
 check_can_i "operator create pods" no create pods -n app --as=system:serviceaccount:app:platform-operator
 check_can_i "operator delete deployments" no delete deployments.apps -n app --as=system:serviceaccount:app:platform-operator
 
