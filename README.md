@@ -195,6 +195,7 @@ Supported stables published **≥ 2 weeks** before this date. Kind node image di
 - Alerts: availability, CPU vs limit, memory vs limit. Runbook: `docs/observability.md`.
 - `monitoring` PSS **privileged** for node-exporter.
 - Low-RAM defaults: Prometheus retention **6h**, no PVC, Kind control-plane scrapes disabled, reloader resources set; monitoring quota **2 CPU / 2 GiB** requests (sidecars + LimitRange).
+- Grafana datasource sidecar kept explicit (`grafana_datasource=1`); if Platform services panels go blank, reset the Grafana pod (malformed emptyDir SQLite) — see observability runbook.
 
 ### Sizing (8 GiB host / ~6 GiB WSL)
 

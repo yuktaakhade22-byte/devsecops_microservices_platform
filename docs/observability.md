@@ -78,4 +78,25 @@ helm upgrade --install platform-monitoring charts/platform-monitoring -n monitor
 
 **Typical root cause in this platform:** apps deployed before `platform-monitoring` NetworkPolicies, or Service missing the `app.kubernetes.io/name` label so the ServiceMonitor selects nothing.
 
+## Troubleshooting — Grafana “Platform services” shows nothing
+
+Prometheus can have healthy scrapes while every panel is blank if Grafana has **no Prometheus datasource** (Connections → empty, or `/api/datasources` → `[]`).
+
+Common cause on Kind: Grafana’s SQLite on the emptyDir volume becomes malformed under memory pressure (`database disk image is malformed` in grafana logs). Provisioned datasources then fail to load.
+
+```bash
+# Confirm metrics exist (expect auth-service / api-service rates)
+kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090:9090
+curl -sG 'http://127.0.0.1:9090/api/v1/query' \
+  --data-urlencode 'query=sum by (job) (rate(http_requests_total{job=~"auth-service|api-service|worker-service"}[5m]))'
+
+# Reset Grafana emptyDir DB (persistence is disabled in our values)
+kubectl -n monitoring delete pod -l app.kubernetes.io/name=grafana
+kubectl -n monitoring rollout status deploy/kube-prometheus-stack-grafana
+
+# Datasource sidecar should rewrite datasource.yaml and reload — then refresh the UI
+```
+
+Dashboard queries use `job` labels from ServiceMonitors (`auth-service`, `api-service`, `worker-service`), rate windows of **5m** (scrape interval **60s**), and HTTP 5xx panels use `or (rate(...)*0)` so they show **0** when traffic exists but there are no errors.
+
 **Not executed on the authoring host** — Docker/Kind unavailable; steps above are the intended runbook.
