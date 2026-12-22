@@ -87,10 +87,18 @@ Versions chosen as currently supported stables, published **≥ 2 weeks** before
 
 `.github/workflows/ci.yml` uses `contents: read`, actions pinned to commit SHAs, Trivy **0.77.0** by digest (config/secret/image), Docker CLI smoke test with ephemeral secrets (`::add-mask::`), and Trivy image reports uploaded even when the scan step fails.
 
+## Decisions — Phase 4 Observability (2026-12-22)
+
+- **kube-prometheus-stack 94.5.0** (published ≥2 weeks before this date) via Terraform in `monitoring`.
+- ServiceMonitors, Grafana dashboard ConfigMap, PrometheusRules, and monitoring NetworkPolicies in `charts/platform-monitoring`.
+- Alerts cover scrape availability, CPU vs limit, and memory vs limit for auth/api/worker.
+- `monitoring` namespace uses PSS **privileged** (node-exporter); `app`/`data` stay **restricted**.
+- Runbook: `docs/observability.md` (Kind apply not run here — Docker/Kind unavailable on authoring host).
+
 ## Decisions — Phase 3 Security (2026-12-22)
 
 - One ServiceAccount per workload; Roles limited to `get` on named Secrets; tokens not auto-mounted.
-- Namespaces enforce Pod Security **restricted**.
+- Namespaces enforce Pod Security **restricted** (`monitoring` is privileged as of Phase 4).
 - Default-deny NetworkPolicies in `app`/`data` with explicit allows for DNS, ingress→auth/api, and app→postgres/rabbitmq.
 - Proof commands: `scripts/prove-security.sh` (requires a live cluster).
 

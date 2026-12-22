@@ -1,0 +1,26 @@
+{{- $mon := .Values.monitoringNamespace -}}
+{{- $app := .Values.appNamespace -}}
+{{- range .Values.services }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ .name }}
+  namespace: {{ $mon }}
+  labels:
+    release: {{ $.Values.releaseLabel | quote }}
+    app.kubernetes.io/name: platform-monitoring
+    app.kubernetes.io/component: {{ .name }}
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ $app }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .name }}
+  endpoints:
+    - port: {{ .port }}
+      path: {{ .path }}
+      interval: 30s
+      scrapeTimeout: 10s
+{{- end }}

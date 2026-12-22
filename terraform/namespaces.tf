@@ -1,5 +1,11 @@
 locals {
   namespaces = ["app", "data", "monitoring"]
+  # kube-prometheus-stack (node-exporter, etc.) needs privileged PSS in monitoring.
+  pss_level = {
+    app        = "restricted"
+    data       = "restricted"
+    monitoring = "privileged"
+  }
 }
 
 resource "kubernetes_namespace_v1" "ns" {
@@ -7,9 +13,9 @@ resource "kubernetes_namespace_v1" "ns" {
   metadata {
     name = each.key
     labels = {
-      "pod-security.kubernetes.io/enforce" = "restricted"
-      "pod-security.kubernetes.io/audit"   = "restricted"
-      "pod-security.kubernetes.io/warn"    = "restricted"
+      "pod-security.kubernetes.io/enforce" = local.pss_level[each.key]
+      "pod-security.kubernetes.io/audit"   = local.pss_level[each.key]
+      "pod-security.kubernetes.io/warn"    = local.pss_level[each.key]
     }
   }
   depends_on = [null_resource.calico]

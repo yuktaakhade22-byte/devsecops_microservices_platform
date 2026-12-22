@@ -58,6 +58,8 @@ for img in platform-auth:local platform-api:local platform-worker:local; do
   fi
 done
 
+NS_MON=monitoring
+
 helm upgrade --install platform-security charts/platform-security -n "$NS_APP"
 helm upgrade --install postgresql charts/postgresql -n "$NS_DATA"
 helm upgrade --install rabbitmq charts/rabbitmq -n "$NS_DATA"
@@ -65,5 +67,7 @@ helm upgrade --install auth-service charts/auth-service -n "$NS_APP"
 helm upgrade --install api-service charts/api-service -n "$NS_APP"
 helm upgrade --install worker-service charts/worker-service -n "$NS_APP"
 helm upgrade --install platform-ingress charts/platform-ingress -n "$NS_APP"
+# Requires kube-prometheus-stack CRDs (Terraform helm_release in monitoring ns)
+helm upgrade --install platform-monitoring charts/platform-monitoring -n "$NS_MON"
 
 echo "helm deploy complete"

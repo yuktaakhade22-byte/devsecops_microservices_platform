@@ -3,6 +3,8 @@ kind: Service
 metadata:
   name: {{ include "worker-service.name" . }}
   namespace: {{ include "worker-service.namespace" . }}
+  labels:
+    app.kubernetes.io/name: {{ include "worker-service.name" . }}
 spec:
   selector:
     app.kubernetes.io/name: {{ include "worker-service.name" . }}

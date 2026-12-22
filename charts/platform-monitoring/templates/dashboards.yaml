@@ -1,0 +1,118 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform-services-dashboard
+  namespace: {{ .Values.monitoringNamespace }}
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/name: platform-monitoring
+data:
+  platform-services.json: |
+    {
+      "annotations": { "list": [] },
+      "editable": true,
+      "fiscalYearStartMonth": 0,
+      "graphTooltip": 1,
+      "id": null,
+      "links": [],
+      "panels": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+          "id": 1,
+          "targets": [
+            {
+              "expr": "sum by (job) (rate(http_requests_total{namespace=\"{{ .Values.appNamespace }}\"}[5m]))",
+              "legendFormat": "{{ "{{" }} job {{ "}}" }}",
+              "refId": "A"
+            }
+          ],
+          "title": "HTTP request rate",
+          "type": "timeseries"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+          "id": 2,
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.95, sum by (le, job) (rate(http_request_duration_seconds_bucket{namespace=\"{{ .Values.appNamespace }}\"}[5m])))",
+              "legendFormat": "p95 {{ "{{" }} job {{ "}}" }}",
+              "refId": "A"
+            }
+          ],
+          "title": "HTTP latency p95",
+          "type": "timeseries"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+          "id": 3,
+          "targets": [
+            {
+              "expr": "sum by (status) (rate(http_requests_total{namespace=\"{{ .Values.appNamespace }}\", status=~\"5..\"}[5m]))",
+              "legendFormat": "{{ "{{" }} status {{ "}}" }}",
+              "refId": "A"
+            }
+          ],
+          "title": "HTTP 5xx rate",
+          "type": "timeseries"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+          "id": 4,
+          "targets": [
+            {
+              "expr": "sum by (status) (rate(worker_jobs_processed_total{namespace=\"{{ .Values.appNamespace }}\"}[5m]))",
+              "legendFormat": "{{ "{{" }} status {{ "}}" }}",
+              "refId": "A"
+            }
+          ],
+          "title": "Worker jobs processed",
+          "type": "timeseries"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "percentunit", "max": 1 }, "overrides": [] },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+          "id": 5,
+          "targets": [
+            {
+              "expr": "sum by (pod, container) (rate(container_cpu_usage_seconds_total{namespace=\"{{ .Values.appNamespace }}\", container=~\"auth|api|worker\"}[5m])) / sum by (pod, container) (container_spec_cpu_quota{namespace=\"{{ .Values.appNamespace }}\", container=~\"auth|api|worker\"} / container_spec_cpu_period{namespace=\"{{ .Values.appNamespace }}\", container=~\"auth|api|worker\"})",
+              "legendFormat": "{{ "{{" }} pod {{ "}}" }}/{{ "{{" }} container {{ "}}" }}",
+              "refId": "A"
+            }
+          ],
+          "title": "Container CPU vs limit",
+          "type": "timeseries"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "percentunit", "max": 1 }, "overrides": [] },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+          "id": 6,
+          "targets": [
+            {
+              "expr": "sum by (pod, container) (container_memory_working_set_bytes{namespace=\"{{ .Values.appNamespace }}\", container=~\"auth|api|worker\"}) / sum by (pod, container) (container_spec_memory_limit_bytes{namespace=\"{{ .Values.appNamespace }}\", container=~\"auth|api|worker\"})",
+              "legendFormat": "{{ "{{" }} pod {{ "}}" }}/{{ "{{" }} container {{ "}}" }}",
+              "refId": "A"
+            }
+          ],
+          "title": "Container memory vs limit",
+          "type": "timeseries"
+        }
+      ],
+      "schemaVersion": 39,
+      "tags": ["platform", "devsecops"],
+      "templating": { "list": [] },
+      "time": { "from": "now-1h", "to": "now" },
+      "timezone": "browser",
+      "title": "Platform services",
+      "uid": "platform-services",
+      "version": 1
+    }

@@ -3,6 +3,8 @@ kind: Service
 metadata:
   name: {{ include "api-service.name" . }}
   namespace: {{ include "api-service.namespace" . }}
+  labels:
+    app.kubernetes.io/name: {{ include "api-service.name" . }}
 spec:
   selector:
     app.kubernetes.io/name: {{ include "api-service.name" . }}

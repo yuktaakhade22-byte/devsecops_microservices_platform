@@ -23,3 +23,9 @@ variable "nginx_ingress_chart_version" {
   type    = string
   default = "2.9.1"
 }
+
+# prometheus-community/kube-prometheus-stack — published ≥2 weeks before 2026-12-22
+variable "kube_prometheus_stack_version" {
+  type    = string
+  default = "94.5.0"
+}

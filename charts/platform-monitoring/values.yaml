@@ -1,0 +1,26 @@
+appNamespace: app
+monitoringNamespace: monitoring
+dnsNamespace: kube-system
+dnsLabels:
+  k8s-app: kube-dns
+
+# Must match Prometheus Operator release name used by kube-prometheus-stack
+releaseLabel: kube-prometheus-stack
+
+services:
+  - name: auth-service
+    port: http
+    path: /metrics
+  - name: api-service
+    port: http
+    path: /metrics
+  - name: worker-service
+    port: http
+    path: /metrics
+
+alerts:
+  serviceDownFor: 2m
+  cpuThreshold: 0.8
+  cpuFor: 5m
+  memoryThreshold: 0.9
+  memoryFor: 5m

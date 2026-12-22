@@ -7,10 +7,11 @@
 | ServiceAccount per workload | each chart `templates/rbac.yaml` |
 | Least-privilege Role (named secrets get only) | same |
 | `automountServiceAccountToken: false` | Deployments / StatefulSets |
-| Restricted Pod Security | namespace labels in `terraform/namespaces.tf` |
+| Restricted Pod Security (`app`/`data`); privileged (`monitoring`) | `terraform/namespaces.tf` |
 | Non-root, drop ALL caps, no privilege escalation, seccomp RuntimeDefault | chart values + pod/container securityContext |
 | Read-only root filesystem | app services (`true`); Postgres/RabbitMQ `false` (data dirs) |
 | Default-deny NetworkPolicies + allow DNS / ingress / data paths | `charts/platform-security` |
+| Metrics scrape allow from `monitoring` + monitoring default-deny | `charts/platform-monitoring` |
 
 ## Prove denials
 

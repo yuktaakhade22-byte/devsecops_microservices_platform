@@ -1,0 +1,90 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: platform-availability
+  namespace: {{ .Values.monitoringNamespace }}
+  labels:
+    release: {{ .Values.releaseLabel | quote }}
+    app.kubernetes.io/name: platform-monitoring
+spec:
+  groups:
+    - name: platform.availability
+      rules:
+        - alert: PlatformServiceDown
+          expr: |
+            up{namespace="{{ .Values.appNamespace }}", job=~"auth-service|api-service|worker-service"} == 0
+          for: {{ .Values.alerts.serviceDownFor }}
+          labels:
+            severity: critical
+          annotations:
+            summary: "Platform scrape target down ({{ "{{" }} $labels.job {{ "}}" }})"
+            description: >-
+              Prometheus cannot scrape {{ "{{" }} $labels.job {{ "}}" }} in namespace
+              {{ .Values.appNamespace }} for {{ .Values.alerts.serviceDownFor }}.
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: platform-resources
+  namespace: {{ .Values.monitoringNamespace }}
+  labels:
+    release: {{ .Values.releaseLabel | quote }}
+    app.kubernetes.io/name: platform-monitoring
+spec:
+  groups:
+    - name: platform.resources
+      rules:
+        - alert: PlatformHighCPU
+          expr: |
+            (
+              sum by (namespace, pod, container) (
+                rate(container_cpu_usage_seconds_total{
+                  namespace="{{ .Values.appNamespace }}",
+                  container=~"auth|api|worker"
+                }[5m])
+              )
+              /
+              sum by (namespace, pod, container) (
+                container_spec_cpu_quota{
+                  namespace="{{ .Values.appNamespace }}",
+                  container=~"auth|api|worker"
+                }
+                / container_spec_cpu_period{
+                  namespace="{{ .Values.appNamespace }}",
+                  container=~"auth|api|worker"
+                }
+              )
+            ) > {{ .Values.alerts.cpuThreshold }}
+          for: {{ .Values.alerts.cpuFor }}
+          labels:
+            severity: warning
+          annotations:
+            summary: "High CPU on {{ "{{" }} $labels.pod {{ "}}" }}/{{ "{{" }} $labels.container {{ "}}" }}"
+            description: >-
+              Container CPU usage is above {{ mul .Values.alerts.cpuThreshold 100 }}% of its
+              limit for {{ .Values.alerts.cpuFor }}.
+        - alert: PlatformHighMemory
+          expr: |
+            (
+              sum by (namespace, pod, container) (
+                container_memory_working_set_bytes{
+                  namespace="{{ .Values.appNamespace }}",
+                  container=~"auth|api|worker"
+                }
+              )
+              /
+              sum by (namespace, pod, container) (
+                container_spec_memory_limit_bytes{
+                  namespace="{{ .Values.appNamespace }}",
+                  container=~"auth|api|worker"
+                }
+              )
+            ) > {{ .Values.alerts.memoryThreshold }}
+          for: {{ .Values.alerts.memoryFor }}
+          labels:
+            severity: warning
+          annotations:
+            summary: "High memory on {{ "{{" }} $labels.pod {{ "}}" }}/{{ "{{" }} $labels.container {{ "}}" }}"
+            description: >-
+              Container memory working set is above {{ mul .Values.alerts.memoryThreshold 100 }}% of
+              its limit for {{ .Values.alerts.memoryFor }}.
