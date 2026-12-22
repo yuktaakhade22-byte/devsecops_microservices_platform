@@ -1,0 +1,199 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  TRIVY_IMAGE: aquasec/trivy@sha256:2549d88efbca87517ad102cbd43e741624b5ecd04cb86fa17798774f5a80844c
+  POSTGRES_IMAGE: postgres@sha256:a57ffd0e539298e6b2e911f39ca6346960ab643ab641953477396810638ff8bb
+  RABBITMQ_IMAGE: rabbitmq@sha256:cc812525e662c68f142fe53766206191c78a0c19de646d126b18a37dd9cb9d6a
+
+jobs:
+  ci:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Python checks
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+          pytest -q
+          pip-audit -r requirements.txt
+
+      - name: Secret scan
+        run: >
+          docker run --rm -v "$PWD:/repo:ro" "$TRIVY_IMAGE"
+          fs --scanners secret --exit-code 1 /repo
+
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Terraform fmt and validate
+        working-directory: terraform
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate
+
+      - name: Trivy config
+        run: >
+          docker run --rm -v "$PWD:/repo:ro" "$TRIVY_IMAGE"
+          config --exit-code 1 /repo
+
+      - name: Generate runtime secrets
+        run: |
+          set -euo pipefail
+          POSTGRES_PASSWORD="$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)"
+          RABBITMQ_PASSWORD="$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)"
+          DEMO_PASSWORD="$(openssl rand -base64 24 | tr -d '/+=' | head -c 24)"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          echo "::add-mask::$RABBITMQ_PASSWORD"
+          echo "::add-mask::$DEMO_PASSWORD"
+          {
+            echo "POSTGRES_PASSWORD=$POSTGRES_PASSWORD"
+            echo "RABBITMQ_PASSWORD=$RABBITMQ_PASSWORD"
+            echo "DEMO_PASSWORD=$DEMO_PASSWORD"
+          } >> "$GITHUB_ENV"
+          mkdir -p keys
+          python - <<'PY'
+          import os, bcrypt
+          from pathlib import Path
+          from cryptography.hazmat.primitives import serialization
+          from cryptography.hazmat.primitives.asymmetric import rsa
+          keys = Path("keys")
+          key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+          (keys / "jwt_private.pem").write_bytes(
+              key.private_bytes(
+                  serialization.Encoding.PEM,
+                  serialization.PrivateFormat.PKCS8,
+                  serialization.NoEncryption(),
+              )
+          )
+          (keys / "jwt_public.pem").write_bytes(
+              key.public_key().public_bytes(
+                  serialization.Encoding.PEM,
+                  serialization.PublicFormat.SubjectPublicKeyInfo,
+              )
+          )
+          pw = os.environ["DEMO_PASSWORD"].encode()
+          digest = bcrypt.hashpw(pw, bcrypt.gensalt()).decode()
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as fh:
+              fh.write("AUTH_DEMO_PASSWORD_HASH<<EOF\n")
+              fh.write(digest + "\n")
+              fh.write("EOF\n")
+          PY
+
+      - name: Build and smoke test
+        run: |
+          set -euo pipefail
+          docker network create platform-ci
+          docker volume create platform-ci-pg
+          docker run -d --name platform-postgres --network platform-ci \
+            -e POSTGRES_USER=platform \
+            -e POSTGRES_PASSWORD \
+            -e POSTGRES_DB=platform \
+            -v platform-ci-pg:/var/lib/postgresql/data \
+            "$POSTGRES_IMAGE"
+          docker run -d --name platform-rabbit --network platform-ci \
+            -e RABBITMQ_DEFAULT_USER=platform \
+            -e RABBITMQ_DEFAULT_PASS="$RABBITMQ_PASSWORD" \
+            "$RABBITMQ_IMAGE"
+          for i in $(seq 1 60); do
+            docker exec platform-postgres pg_isready -U platform -d platform && break
+            sleep 2
+          done
+          for i in $(seq 1 60); do
+            docker exec platform-rabbit rabbitmq-diagnostics -q ping && break
+            sleep 2
+          done
+          docker build -f services/auth-service/Dockerfile -t platform-auth:ci .
+          docker build -f services/api-service/Dockerfile -t platform-api:ci .
+          docker build -f services/worker-service/Dockerfile -t platform-worker:ci .
+          DB_URL="postgresql://platform:${POSTGRES_PASSWORD}@platform-postgres:5432/platform"
+          MQ_URL="amqp://platform:${RABBITMQ_PASSWORD}@platform-rabbit:5672/"
+          docker run -d --name platform-auth --network platform-ci -p 8001:8001 \
+            -e DATABASE_URL="$DB_URL" \
+            -e JWT_ISSUER=devsecops-platform -e JWT_AUDIENCE=devsecops-api \
+            -e JWT_PRIVATE_KEY_PATH=/keys/jwt_private.pem \
+            -e JWT_PUBLIC_KEY_PATH=/keys/jwt_public.pem \
+            -e JWT_EXPIRE_MINUTES=15 \
+            -e AUTH_DEMO_USERNAME=demo -e AUTH_DEMO_USER_ID=demo-user-1 \
+            -e AUTH_DEMO_PASSWORD_HASH \
+            -v "$PWD/keys/jwt_private.pem:/keys/jwt_private.pem:ro" \
+            -v "$PWD/keys/jwt_public.pem:/keys/jwt_public.pem:ro" \
+            platform-auth:ci
+          docker run -d --name platform-api --network platform-ci -p 8000:8000 \
+            -e DATABASE_URL="$DB_URL" -e RABBITMQ_URL="$MQ_URL" \
+            -e JWT_ISSUER=devsecops-platform -e JWT_AUDIENCE=devsecops-api \
+            -e JWT_PUBLIC_KEY_PATH=/keys/jwt_public.pem \
+            -v "$PWD/keys/jwt_public.pem:/keys/jwt_public.pem:ro" \
+            platform-api:ci
+          docker run -d --name platform-worker --network platform-ci -p 8002:8002 \
+            -e DATABASE_URL="$DB_URL" -e RABBITMQ_URL="$MQ_URL" \
+            platform-worker:ci
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:8001/health/ready >/dev/null && \
+            curl -fsS http://127.0.0.1:8000/health/ready >/dev/null && break
+            sleep 2
+          done
+          TOKEN="$(curl -fsS -X POST http://127.0.0.1:8001/auth/login \
+            -H 'Content-Type: application/json' \
+            --data-binary @<(jq -nc --arg u demo --arg p "$DEMO_PASSWORD" '{username:$u,password:$p}') \
+            | jq -r .access_token)"
+          echo "::add-mask::$TOKEN"
+          JOB="$(curl -fsS -X POST http://127.0.0.1:8000/api/jobs \
+            -H "Authorization: Bearer ${TOKEN}" -H 'Content-Type: application/json' \
+            --data-binary '{"text":"hello"}')"
+          JOB_ID="$(printf '%s' "$JOB" | jq -r .id)"
+          for i in $(seq 1 40); do
+            STATUS="$(curl -fsS "http://127.0.0.1:8000/api/jobs/${JOB_ID}" \
+              -H "Authorization: Bearer ${TOKEN}")"
+            echo "$STATUS" | jq -e '.status == "done" and .result == "HELLO"' >/dev/null && exit 0
+            sleep 1
+          done
+          echo "job did not reach done" >&2
+          exit 1
+
+      - name: Trivy image scans
+        id: trivy
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          mkdir -p docs/scans
+          for img in platform-auth:ci platform-api:ci platform-worker:ci; do
+            name="${img%%:*}"
+            docker save "$img" -o "/tmp/${name}.tar"
+            docker run --rm -v /tmp:/tmp -v "$PWD/docs/scans:/out" "$TRIVY_IMAGE" image \
+              --input "/tmp/${name}.tar" \
+              --severity HIGH,CRITICAL \
+              --format json \
+              --output "/out/trivy-${name}.json"
+            docker run --rm -v /tmp:/tmp -v "$PWD/docs/scans:/out" "$TRIVY_IMAGE" image \
+              --input "/tmp/${name}.tar" \
+              --severity HIGH,CRITICAL \
+              --format table \
+              --output "/out/trivy-${name}.txt"
+          done
+
+      - name: Upload Trivy reports
+        if: always()
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: trivy-reports
+          path: docs/scans/trivy-*.json
+          if-no-files-found: ignore
+
+      - name: Fail if Trivy found issues
+        if: steps.trivy.outcome == 'failure'
+        run: exit 1

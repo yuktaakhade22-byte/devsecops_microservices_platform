@@ -1,0 +1,3 @@
+Trivy image scans were not executed in this environment because the Docker CLI/daemon is not installed or not on PATH.
+
+When Docker Desktop is available, use Trivy 0.59.0+ and commands in docs/scans/README.md (GHSA-xcq4-m2r3-cmrj / CVE-2024-35192 patched in 0.51.2+; use 0.59.0+).
