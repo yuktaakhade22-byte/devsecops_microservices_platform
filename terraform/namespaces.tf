@@ -4,7 +4,14 @@ locals {
 
 resource "kubernetes_namespace_v1" "ns" {
   for_each = toset(local.namespaces)
-  metadata { name = each.key }
+  metadata {
+    name = each.key
+    labels = {
+      "pod-security.kubernetes.io/enforce" = "restricted"
+      "pod-security.kubernetes.io/audit"   = "restricted"
+      "pod-security.kubernetes.io/warn"    = "restricted"
+    }
+  }
   depends_on = [null_resource.calico]
 }
 

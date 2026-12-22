@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "worker-service.name" . }}
+  namespace: {{ include "worker-service.namespace" . }}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "worker-service.name" . }}
+  namespace: {{ include "worker-service.namespace" . }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["platform-worker"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "worker-service.name" . }}
+  namespace: {{ include "worker-service.namespace" . }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "worker-service.name" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "worker-service.name" . }}
+    namespace: {{ include "worker-service.namespace" . }}

@@ -58,6 +58,7 @@ for img in platform-auth:local platform-api:local platform-worker:local; do
   fi
 done
 
+helm upgrade --install platform-security charts/platform-security -n "$NS_APP"
 helm upgrade --install postgresql charts/postgresql -n "$NS_DATA"
 helm upgrade --install rabbitmq charts/rabbitmq -n "$NS_DATA"
 helm upgrade --install auth-service charts/auth-service -n "$NS_APP"

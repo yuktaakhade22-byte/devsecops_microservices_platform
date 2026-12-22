@@ -18,6 +18,12 @@ spec:
       labels:
         app.kubernetes.io/name: {{ include "api-service.name" . }}
     spec:
+      serviceAccountName: {{ include "api-service.name" . }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: api
           image: {{ include "api-service.image" . }}

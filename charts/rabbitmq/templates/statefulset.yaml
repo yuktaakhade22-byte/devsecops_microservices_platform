@@ -16,8 +16,13 @@ spec:
       labels:
         app.kubernetes.io/name: {{ include "rabbitmq.name" . }}
     spec:
+      serviceAccountName: {{ include "rabbitmq.name" . }}
+      automountServiceAccountToken: false
       securityContext:
         fsGroup: {{ .Values.securityContext.fsGroup }}
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: rabbitmq
           image: {{ include "rabbitmq.image" . }}

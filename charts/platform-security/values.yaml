@@ -1,0 +1,6 @@
+appNamespace: app
+dataNamespace: data
+ingressNamespace: ingress-nginx
+dnsNamespace: kube-system
+dnsLabels:
+  k8s-app: kube-dns

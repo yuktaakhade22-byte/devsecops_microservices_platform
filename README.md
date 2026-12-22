@@ -87,6 +87,13 @@ Versions chosen as currently supported stables, published **≥ 2 weeks** before
 
 `.github/workflows/ci.yml` uses `contents: read`, actions pinned to commit SHAs, Trivy **0.77.0** by digest (config/secret/image), Docker CLI smoke test with ephemeral secrets (`::add-mask::`), and Trivy image reports uploaded even when the scan step fails.
 
+## Decisions — Phase 3 Security (2026-12-22)
+
+- One ServiceAccount per workload; Roles limited to `get` on named Secrets; tokens not auto-mounted.
+- Namespaces enforce Pod Security **restricted**.
+- Default-deny NetworkPolicies in `app`/`data` with explicit allows for DNS, ingress→auth/api, and app→postgres/rabbitmq.
+- Proof commands: `scripts/prove-security.sh` (requires a live cluster).
+
 ## Decisions — Phase 2 Helm / Kind (2026-12-22)
 
 - Separate charts under `charts/` for postgresql, rabbitmq, auth/api/worker, and TLS ingress (`/auth` + `/api` only).

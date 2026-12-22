@@ -16,8 +16,13 @@ spec:
       labels:
         app.kubernetes.io/name: {{ include "postgresql.name" . }}
     spec:
+      serviceAccountName: {{ include "postgresql.name" . }}
+      automountServiceAccountToken: false
       securityContext:
         fsGroup: {{ .Values.securityContext.fsGroup }}
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgres
           image: {{ include "postgresql.image" . }}

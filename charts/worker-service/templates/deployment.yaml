@@ -18,6 +18,12 @@ spec:
       labels:
         app.kubernetes.io/name: {{ include "worker-service.name" . }}
     spec:
+      serviceAccountName: {{ include "worker-service.name" . }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: worker
           image: {{ include "worker-service.image" . }}
