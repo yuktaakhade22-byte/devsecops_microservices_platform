@@ -1,1 +1,0 @@
-"""SecureTask Worker Service."""

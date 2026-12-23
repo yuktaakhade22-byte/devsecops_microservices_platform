@@ -1,1 +1,0 @@
-"""SecureTask API Service."""

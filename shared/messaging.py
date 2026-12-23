@@ -10,7 +10,9 @@ from typing import Optional
 
 import pika
 from pika.adapters.blocking_connection import BlockingChannel
-from pika.exceptions import AMQPConnectionError, AMQPChannelError
+from pika.exceptions import AMQPChannelError, AMQPConnectionError
+
+from shared import job_processing
 
 logger = logging.getLogger(__name__)
 
@@ -122,8 +124,6 @@ def _memory_consume_one(timeout_seconds: float = 2.0) -> bool:
         if job_id is None:
             time.sleep(0.05)
             continue
-        from shared import job_processing
-
         try:
             job_processing.process_job_id(job_id)
         except Exception:
@@ -140,8 +140,6 @@ def _memory_run_consumer(stop_event: threading.Event, on_reconnect_sleep: float 
         if job_id is None:
             time.sleep(0.1)
             continue
-        from shared import job_processing
-
         try:
             job_processing.process_job_id(job_id)
         except Exception:
@@ -292,8 +290,6 @@ def consume_one(timeout_seconds: float = 2.0) -> bool:
                 continue
             job_id = body.decode("utf-8")
             try:
-                from shared import job_processing
-
                 job_processing.process_job_id(job_id)
                 channel.basic_ack(method.delivery_tag)
             except Exception:
@@ -323,8 +319,6 @@ def run_consumer(stop_event: threading.Event, on_reconnect_sleep: float = 2.0) -
                     ch.basic_nack(method.delivery_tag, requeue=True)
                     return
                 job_id = body.decode("utf-8")
-                from shared import job_processing
-
                 try:
                     job_processing.process_job_id(job_id)
                     ch.basic_ack(method.delivery_tag)

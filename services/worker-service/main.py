@@ -2,23 +2,19 @@ from __future__ import annotations
 
 import logging
 import os
-import sys
 import threading
-import time
 from contextlib import asynccontextmanager
-from pathlib import Path
 
-from fastapi import FastAPI, Request
-from fastapi.responses import Response
+from fastapi import FastAPI
 
-ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+from shared.bootstrap import install_repo_root
+
+install_repo_root(__file__)
 
 from shared import messaging, storage  # noqa: E402
 from shared.health import build_health_router  # noqa: E402
 from shared.logging_setup import configure_logging  # noqa: E402
-from shared.metrics import HTTP_LATENCY, HTTP_REQUESTS, metrics_response  # noqa: E402
+from shared.metrics import wire_prometheus  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -32,8 +28,7 @@ def process_job_once() -> bool:
 
 
 def create_app() -> FastAPI:
-    log_level = os.environ.get("LOG_LEVEL", "INFO")
-    configure_logging(log_level)
+    configure_logging(os.environ.get("LOG_LEVEL", "INFO"))
     storage.init_db()
     messaging.init_broker()
 
@@ -64,20 +59,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     app.include_router(build_health_router(storage.ping, messaging.ping))
-
-    @app.middleware("http")
-    async def record_metrics(request: Request, call_next):
-        start = time.perf_counter()
-        response = await call_next(request)
-        path = request.url.path
-        HTTP_REQUESTS.labels(request.method, path, str(response.status_code)).inc()
-        HTTP_LATENCY.labels(request.method, path).observe(time.perf_counter() - start)
-        return response
-
-    @app.get("/metrics")
-    def metrics() -> Response:
-        body, content_type = metrics_response()
-        return Response(content=body, media_type=content_type)
+    wire_prometheus(app)
 
     return app
 
