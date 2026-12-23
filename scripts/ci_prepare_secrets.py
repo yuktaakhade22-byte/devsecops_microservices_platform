@@ -49,6 +49,9 @@ def main() -> None:
         with open(gh_env, "a", encoding="utf-8") as fh:
             fh.write(f"AUTH_DEMO_PASSWORD_HASH<<{delim}\n{digest}\n{delim}\n")
 
+    if not bcrypt.checkpw(demo.encode(), digest.encode()):
+        raise SystemExit("DEMO_PASSWORD does not match auth hash")
+
 
 if __name__ == "__main__":
     main()
