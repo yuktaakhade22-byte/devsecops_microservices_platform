@@ -41,21 +41,20 @@ cleanup() {
   if [ "$status" -ne 0 ]; then
     echo "========== CI Docker failure diagnostics =========="
 
-    echo "========== Container status =========="
-    docker ps -a --no-trunc || true
+    echo "========== Container status (platform-*) =========="
+    docker ps -a --no-trunc --filter 'name=platform-' || true
 
-    echo "========== Container logs =========="
-    for id in $(docker ps -aq); do
-      echo "Logs for container: $id"
-      docker logs --tail=150 "$id" 2>&1 || true
+    echo "========== Container logs (platform-*) =========="
+    for c in platform-auth platform-api platform-worker platform-postgres platform-rabbit; do
+      if docker ps -a --format '{{.Names}}' | grep -qx "$c"; then
+        echo "Logs for container: ${c}"
+        docker logs --tail=150 "$c" 2>&1 || true
+      fi
     done
 
-    echo "========== Docker images =========="
-    docker images || true
-
-    echo "========== Container exit state =========="
-    for id in $(docker ps -aq); do
-      docker inspect -f 'name={{.Name}} status={{.State.Status}} exit={{.State.ExitCode}}' "$id" 2>/dev/null || true
+    echo "========== Container exit state (platform-*) =========="
+    for c in platform-auth platform-api platform-worker platform-postgres platform-rabbit; do
+      docker inspect -f 'name={{.Name}} status={{.State.Status}} exit={{.State.ExitCode}}' "$c" 2>/dev/null || true
     done
   fi
 

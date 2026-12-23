@@ -15,10 +15,11 @@ smoke_service_logs() {
 
 safe_response_body() {
   local body="$1"
-  if command -v jq >/dev/null 2>&1; then
-    printf '%s' "$body" | jq -c 'if type == "object" and has("access_token") then .access_token = "<redacted>" else . end' 2>/dev/null && return
+  if printf '%s' "$body" | jq -e . >/dev/null 2>&1; then
+    printf '%s' "$body" | jq -c 'if type == "object" and has("access_token") then .access_token = "<redacted>" else . end'
+  else
+    printf '%s' "$body"
   fi
-  printf '%s' "$body"
 }
 
 smoke_http_fail() {
@@ -31,12 +32,19 @@ smoke_http_fail() {
   exit 22
 }
 
-# method, url, step name, optional curl args...
+# Sets SMOKE_HTTP_BODY and SMOKE_HTTP_CODE from a curl raw response.
+split_http_response() {
+  local raw="$1"
+  SMOKE_HTTP_BODY="${raw%$'\n__HTTP_CODE__'*}"
+  SMOKE_HTTP_CODE="${raw##*$'\n__HTTP_CODE__'}"
+}
+
+# Requires 2xx; prints body only to stdout (step name goes to stderr).
 http_json() {
   local method="$1" url="$2" step="$3"
   shift 3
-  echo "step: ${step}"
-  local raw body code
+  echo "step: ${step}" >&2
+  local raw
   if ! raw="$(curl -sS -w $'\n__HTTP_CODE__%{http_code}' -X "$method" "$url" "$@")"; then
     echo "step failed: ${step}" >&2
     echo "URL: ${url}" >&2
@@ -44,29 +52,38 @@ http_json() {
     smoke_service_logs
     exit 22
   fi
-  body="${raw%$'\n__HTTP_CODE__'*}"
-  code="${raw##*$'\n__HTTP_CODE__'}"
-  if [[ "$code" =~ ^2 ]]; then
-    printf '%s' "$body"
+  split_http_response "$raw"
+  if [[ "$SMOKE_HTTP_CODE" =~ ^2 ]]; then
+    printf '%s' "$SMOKE_HTTP_BODY"
     return 0
   fi
-  smoke_http_fail "$step" "$url" "$code" "$body"
+  smoke_http_fail "$step" "$url" "$SMOKE_HTTP_CODE" "$SMOKE_HTTP_BODY"
+}
+
+parse_json_field() {
+  local step="$1" body="$2" jq_filter="$3"
+  if ! printf '%s' "$body" | jq -e . >/dev/null 2>&1; then
+    echo "step failed: ${step} (response body is not JSON)" >&2
+    echo "response body: $(safe_response_body "$body")" >&2
+    smoke_service_logs
+    exit 22
+  fi
+  printf '%s' "$body" | jq -r "$jq_filter"
 }
 
 wait_ready() {
   local url="$1" name="$2"
-  echo "step: readiness (${name})"
+  echo "step: readiness (${name})" >&2
   local attempt=1
   while [ "$attempt" -le 90 ]; do
-    local raw body code
+    local raw
     if raw="$(curl -sS -w $'\n__HTTP_CODE__%{http_code}' "$url")"; then
-      body="${raw%$'\n__HTTP_CODE__'*}"
-      code="${raw##*$'\n__HTTP_CODE__'}"
-      if [[ "$code" == "200" ]]; then
+      split_http_response "$raw"
+      if [[ "$SMOKE_HTTP_CODE" == "200" ]]; then
         return 0
       fi
       if [ "$attempt" -eq 90 ]; then
-        smoke_http_fail "readiness (${name})" "$url" "$code" "$body"
+        smoke_http_fail "readiness (${name})" "$url" "$SMOKE_HTTP_CODE" "$SMOKE_HTTP_BODY"
       fi
     elif [ "$attempt" -eq 90 ]; then
       echo "step failed: readiness (${name})" >&2
@@ -87,7 +104,7 @@ wait_ready "${WORKER_URL}/health/ready" "worker"
 BODY="$(jq -nc --arg u demo --arg p "$DEMO_PASSWORD" '{username:$u,password:$p}')"
 LOGIN_JSON="$(http_json POST "${AUTH_URL}/auth/login" "login" \
   -H 'Content-Type: application/json' --data-binary "$BODY")"
-TOKEN="$(printf '%s' "$LOGIN_JSON" | jq -r .access_token)"
+TOKEN="$(parse_json_field "login" "$LOGIN_JSON" .access_token)"
 [[ -n "$TOKEN" && "$TOKEN" != null ]] || {
   echo "step failed: login (no access_token in response)" >&2
   smoke_service_logs
@@ -97,12 +114,12 @@ TOKEN="$(printf '%s' "$LOGIN_JSON" | jq -r .access_token)"
 JOB="$(http_json POST "${API_URL}/api/jobs" "create job" \
   -H "Authorization: Bearer ${TOKEN}" -H 'Content-Type: application/json' \
   --data-binary '{"text":"hello"}')"
-JOB_ID="$(printf '%s' "$JOB" | jq -r .id)"
+JOB_ID="$(parse_json_field "create job" "$JOB" .id)"
 
 for _ in $(seq 1 90); do
   STATUS="$(http_json GET "${API_URL}/api/jobs/${JOB_ID}" "get job" \
     -H "Authorization: Bearer ${TOKEN}")"
-  if printf '%s' "$STATUS" | jq -e '.status == "done" and .result == "HELLO"' >/dev/null; then
+  if printf '%s' "$STATUS" | jq -e '.status == "done" and .result == "HELLO"' >/dev/null 2>&1; then
     echo "smoke ok job_id=${JOB_ID}"
     exit 0
   fi
@@ -111,6 +128,10 @@ done
 
 echo "step failed: get job (timeout waiting for done)" >&2
 echo "URL: ${API_URL}/api/jobs/${JOB_ID}" >&2
-echo "last job status: $(printf '%s' "$STATUS" | jq -c '{status,result}')" >&2
+if printf '%s' "$STATUS" | jq -e . >/dev/null 2>&1; then
+  echo "last job status: $(printf '%s' "$STATUS" | jq -c '{status,result}')" >&2
+else
+  echo "last job status (non-JSON): $(safe_response_body "$STATUS")" >&2
+fi
 smoke_service_logs
 exit 1
