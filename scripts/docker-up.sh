@@ -1,4 +1,3 @@
-```bash
 #!/usr/bin/env bash
 # Build and run platform stack with Docker CLI (Linux/WSL). Secrets from env only.
 set -euo pipefail
@@ -113,4 +112,3 @@ curl -fsS http://127.0.0.1:8000/health/ready >/dev/null
 curl -fsS http://127.0.0.1:8002/health/ready >/dev/null
 
 echo "started auth:8001 api:8000 worker:8002"
-```
