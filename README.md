@@ -143,7 +143,7 @@ With Docker, tests use testcontainers (Postgres + RabbitMQ). Without Docker, fix
 
 ### CI (GitHub Actions)
 
-`.github/workflows/ci.yml` runs: pytest, pip-audit, Trivy secret + config + image (0.77.0 by digest), terraform fmt/validate, helm lint, Docker smoke. **Secrets:** generated per run and log-masked (`::add-mask::`); optional repo secrets `CI_POSTGRES_PASSWORD`, `CI_RABBITMQ_PASSWORD`, `CI_DEMO_PASSWORD` override generation. Bcrypt demo hash uses a `GITHUB_ENV` heredoc so `$` in the hash does not break the job.
+GitHub Actions runs thin `ci.yml` → **`scripts/ci.sh`** (same checks locally): pytest, pip-audit, Trivy secret/config/image, Terraform, Helm lint, Docker smoke. Secrets via optional `CI_*` repo secrets or per-run generation — **`scripts/ci_prepare_secrets.py`** (masked, bcrypt hash heredoc for `GITHUB_ENV`).
 
 ### Local scans
 
