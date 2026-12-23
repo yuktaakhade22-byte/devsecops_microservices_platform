@@ -8,7 +8,7 @@ TRIVY_IMAGE="${TRIVY_IMAGE:?}"
 HELM_VERSION="${HELM_VERSION:?}"
 HELM_SHA256="${HELM_SHA256:?}"
 
-pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt
 pytest -q
 pip-audit -r requirements.txt
 
@@ -26,12 +26,11 @@ tar -xzf /tmp/helm.tgz -C /tmp
 sudo install -m 0755 /tmp/linux-amd64/helm /usr/local/bin/helm
 for chart in charts/*/; do helm lint "$chart"; done
 
-export GITHUB_ENV="${GITHUB_ENV:-$(mktemp)}"
 export POSTGRES_PASSWORD="${CI_POSTGRES_PASSWORD:-$(openssl rand -hex 32)}"
 export RABBITMQ_PASSWORD="${CI_RABBITMQ_PASSWORD:-$(openssl rand -hex 32)}"
 export DEMO_PASSWORD="${CI_DEMO_PASSWORD:-$(openssl rand -hex 24)}"
 python scripts/ci_prepare_secrets.py
-set -a && source "$GITHUB_ENV" && set +a
+export AUTH_DEMO_PASSWORD_HASH="$(cat keys/.ci_auth_hash)"
 
 chmod +x scripts/docker-up.sh scripts/docker-down.sh scripts/smoke-test.sh
 trap './scripts/docker-down.sh || true' EXIT

@@ -19,8 +19,10 @@ def main() -> None:
         ("DEMO_PASSWORD", demo),
     ):
         print(f"::add-mask::{value}")
-        with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as fh:
-            fh.write(f"{name}={value}\n")
+        gh_env = os.environ.get("GITHUB_ENV")
+        if gh_env:
+            with open(gh_env, "a", encoding="utf-8") as fh:
+                fh.write(f"{name}={value}\n")
 
     keys = Path("keys")
     keys.mkdir(parents=True, exist_ok=True)
@@ -40,9 +42,12 @@ def main() -> None:
     )
     digest = bcrypt.hashpw(demo.encode(), bcrypt.gensalt()).decode()
     print(f"::add-mask::{digest}")
-    delim = secrets.token_hex(16)
-    with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as fh:
-        fh.write(f"AUTH_DEMO_PASSWORD_HASH<<{delim}\n{digest}\n{delim}\n")
+    keys.joinpath(".ci_auth_hash").write_text(digest, encoding="utf-8")
+    gh_env = os.environ.get("GITHUB_ENV")
+    if gh_env:
+        delim = secrets.token_hex(16)
+        with open(gh_env, "a", encoding="utf-8") as fh:
+            fh.write(f"AUTH_DEMO_PASSWORD_HASH<<{delim}\n{digest}\n{delim}\n")
 
 
 if __name__ == "__main__":
