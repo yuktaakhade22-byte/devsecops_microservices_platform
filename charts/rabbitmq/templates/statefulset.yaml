@@ -44,6 +44,8 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/rabbitmq
+            - name: tmp
+              mountPath: /tmp
           # Exec diagnostics often exceed the default 1s timeout on low-RAM Kind
           # (broker needs ~30s to boot); kubelet then SIGTERMs → AMQPConnectionError.
           readinessProbe:
@@ -66,8 +68,12 @@ spec:
             runAsNonRoot: {{ .Values.securityContext.runAsNonRoot }}
             runAsUser: {{ .Values.securityContext.runAsUser }}
             allowPrivilegeEscalation: {{ .Values.securityContext.allowPrivilegeEscalation }}
+            readOnlyRootFilesystem: {{ .Values.securityContext.readOnlyRootFilesystem }}
             capabilities:
               drop: {{- toYaml .Values.securityContext.capabilities.drop | nindent 14 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
   {{- if .Values.persistence.enabled }}
   volumeClaimTemplates:
     - metadata:

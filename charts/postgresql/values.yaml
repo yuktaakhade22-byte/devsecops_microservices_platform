@@ -32,7 +32,7 @@ securityContext:
   runAsGroup: 999
   fsGroup: 999
   allowPrivilegeEscalation: false
-  readOnlyRootFilesystem: false
+  readOnlyRootFilesystem: true
   capabilities:
     drop: ["ALL"]
 
