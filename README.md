@@ -34,16 +34,20 @@ Flow: client logs in at `/auth/login` → JWT (RS256) → `POST /api/jobs` → q
 
 ```
 .
-├── services/{auth,api,worker}-service/   # FastAPI apps + Dockerfiles
-├── shared/                               # storage, messaging, health, metrics
-├── charts/                               # Helm (apps, data, security, ingress, monitoring)
-├── terraform/                            # Kind, Calico, cert-manager, ingress, monitoring stack
-├── scripts/                              # install, deploy, smoke, prove-security, capture-evidence
-├── config/image-digests.env              # pinned base/image digests
-├── tests/                                # pytest
-├── docs/                                 # SECURITY, observability, scans, screenshots (PNG)
-└── .github/workflows/ci.yml
+├── services/          # auth, api, worker — main.py + Dockerfile each
+├── shared/            # Python library (storage, messaging, JWT, health, metrics)
+├── charts/            # Helm charts → charts/README.md
+├── terraform/         # Kind cluster, ingress, cert-manager, monitoring (vendored chart .tgz)
+├── scripts/           # CI, Docker, Kind deploy, smoke — scripts/README.md
+├── tests/             # pytest
+├── config/            # image-digests.env (pinned bases)
+├── docs/              # index → docs/README.md (security, observability, scans, screenshots)
+├── .github/workflows/ # ci.yml
+├── requirements.txt   # runtime deps (images)
+└── requirements-dev.txt
 ```
+
+**Not in git (local only):** `.env`, `keys/`, `data/`, `.venv/`, `terraform/.terraform/`, `*.tfstate`, regenerated scan JSON under `docs/scans/`.
 
 ## Prerequisites
 
@@ -214,7 +218,8 @@ Supported stables published **≥ 2 weeks** before this date. Kind node image di
 |-------------------------------|--------|
 | terraform fmt / validate      | Ran OK (low-RAM / RBAC pass) |
 | helm lint (all charts)        | Ran OK (low-RAM / RBAC pass) |
-| pytest / pip-audit            | Ran in earlier phases / CI design |
+| GitHub Actions CI             | Passing on `main` (verify + Docker smoke + Trivy images) |
+| pytest / pip-audit            | CI + local `scripts/ci_verify.sh` |
 | Kind cluster (WSL)            | Ran — `prove-security.sh` OK; PNG evidence under `docs/screenshots/` |
 | Trivy (api, auth, worker)     | **0 HIGH/CRITICAL** each — `docs/scans/trivy-summary.md` |
 | End-to-end smoke              | Ran on Kind — `DEMO_PASSWORD=demo`, `scripts/smoke-test.sh` (see `scripts/sync-auth-demo-hash.sh` if login 401) |

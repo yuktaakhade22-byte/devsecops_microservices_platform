@@ -1,5 +1,6 @@
 .env
 keys/
+keys/.ci_auth_hash
 *.pem
 __pycache__/
 *.py[cod]
@@ -31,4 +32,5 @@ deploy/
 *.egg-info/
 docs/screenshots/raw/
 docs/scans/trivy-*.json
+docs/scans/pip-audit.json
 docs/scans/smoke-last.txt

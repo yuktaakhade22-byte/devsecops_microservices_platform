@@ -1,5 +1,7 @@
 # Security scan reports
 
+**Committed evidence:** `pip-audit.txt`, `trivy-{api,auth,worker}.txt`, `trivy-summary.md`. JSON reports are optional and gitignored.
+
 ## pip-audit
 
 Run against pinned `requirements.txt`:
@@ -7,7 +9,7 @@ Run against pinned `requirements.txt`:
 ```powershell
 pip install -r requirements-dev.txt
 pip-audit -r requirements.txt -o docs/scans/pip-audit.txt
-pip-audit -r requirements.txt -f json -o docs/scans/pip-audit.json
+# Optional local JSON (gitignored): pip-audit -r requirements.txt -f json -o docs/scans/pip-audit.json
 ```
 
 ## Trivy

@@ -24,8 +24,7 @@
 
 | Finding | Fix / status |
 |---------|----------------|
-| Earlier starlette advisories needing 1.x | Runtime set re-audited 2026-12-22: **clean** (`docs/scans/phase1-findings.md`, `pip-audit.txt`). Re-check every CI run. |
-| Historical note | `docs/scans/pip-audit-notes.txt` describes an older FastAPI/starlette pin conflict if advisories return. |
+| Earlier starlette advisories needing 1.x | Runtime set re-audited 2026-12-22: **clean** (`docs/scans/pip-audit.txt`). Re-check every CI run. |
 
 ### Image / filesystem scan (Trivy 0.77.0)
 
@@ -117,4 +116,4 @@ Capture these when Docker/Kind is available (evidence for the assessment). Store
 | 11 | CI green run | GitHub Actions run showing tests, pip-audit, Trivy, helm lint |
 | 12 | Trivy / pip-audit report snippet | Actions artifact or `docs/scans/` after a local scan |
 
-Related runbook: [observability.md](observability.md). Scan notes: [scans/phase1-findings.md](scans/phase1-findings.md).
+Related runbook: [observability.md](observability.md). Scan reports: [scans/README.md](scans/README.md).
