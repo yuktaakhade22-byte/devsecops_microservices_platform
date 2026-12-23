@@ -18,13 +18,11 @@ pip-audit -r requirements.txt
 
 docker run --rm -v "$PWD:/repo:ro" "$TRIVY_IMAGE" fs --scanners secret --exit-code 1 \
   --skip-dirs .git --skip-dirs .venv --skip-dirs docs/scans --skip-dirs tests /repo
-# Config scan: platform charts + root .tf only (exclude vendored kube-prometheus-stack .tgz — upstream KSV-0056).
-TRIVY_CONFIG_PATHS=(/repo/charts)
+# Config scan (one path per invocation; Trivy rejects multiple targets).
+docker run --rm -v "$PWD:/repo:ro" "$TRIVY_IMAGE" config --severity HIGH,CRITICAL --exit-code 1 /repo/charts
 for f in terraform/*.tf; do
-  TRIVY_CONFIG_PATHS+=("/repo/$f")
+  docker run --rm -v "$PWD:/repo:ro" "$TRIVY_IMAGE" config --severity HIGH,CRITICAL --exit-code 1 "/repo/$f"
 done
-docker run --rm -v "$PWD:/repo:ro" "$TRIVY_IMAGE" config --severity HIGH,CRITICAL --exit-code 1 \
-  "${TRIVY_CONFIG_PATHS[@]}"
 
 terraform -chdir=terraform fmt -check -recursive
 terraform -chdir=terraform init -backend=false
