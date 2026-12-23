@@ -29,6 +29,27 @@ NETWORK=platform-net
 DB_URL="postgresql://platform:${POSTGRES_PASSWORD}@platform-postgres:5432/platform"
 MQ_URL="amqp://platform:${RABBITMQ_PASSWORD}@platform-rabbit:5672/"
 
+wait_rabbitmq_ready() {
+  local name=platform-rabbit
+  local max_attempts="${1:-90}"
+  local attempt=1
+  while [ "$attempt" -le "$max_attempts" ]; do
+    if ! docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null | grep -qx true; then
+      echo "RabbitMQ container exited before becoming ready:" >&2
+      docker logs --tail=200 "$name" 2>&1 || true
+      exit 1
+    fi
+    if docker exec -u rabbitmq "$name" rabbitmq-diagnostics -q ping >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+    attempt=$((attempt + 1))
+  done
+  echo "RabbitMQ did not become ready within $((max_attempts * 2))s:" >&2
+  docker logs --tail=200 "$name" 2>&1 || true
+  exit 1
+}
+
 # Build application images
 docker build -f services/auth-service/Dockerfile -t platform-auth:local .
 docker build -f services/api-service/Dockerfile -t platform-api:local .
@@ -54,7 +75,7 @@ docker run -d --name platform-postgres --network "$NETWORK" \
 docker run --rm --user root \
   -v platform-rabbitdata:/var/lib/rabbitmq \
   --entrypoint sh "$RABBITMQ_IMAGE" \
-  -c 'chown -R rabbitmq:rabbitmq /var/lib/rabbitmq && chmod 700 /var/lib/rabbitmq'
+  -c 'chown -R rabbitmq:rabbitmq /var/lib/rabbitmq && chmod 700 /var/lib/rabbitmq; if [ -f /var/lib/rabbitmq/.erlang.cookie ]; then chown rabbitmq:rabbitmq /var/lib/rabbitmq/.erlang.cookie && chmod 400 /var/lib/rabbitmq/.erlang.cookie; fi'
 
 # Start RabbitMQ with persistent storage
 docker run -d --name platform-rabbit --network "$NETWORK" \
@@ -70,13 +91,8 @@ for _ in $(seq 1 90); do
 done
 docker exec platform-postgres pg_isready -U platform -d platform
 
-# Wait for RabbitMQ
-for _ in $(seq 1 90); do
-  docker exec platform-rabbit rabbitmq-diagnostics -q ping >/dev/null 2>&1 && break
-  sleep 2
-done
-docker exec platform-rabbit rabbitmq-diagnostics -q ping
-sleep 5
+# Wait for RabbitMQ (exec as rabbitmq so diagnostics match server permissions)
+wait_rabbitmq_ready 90
 
 # Start Auth service
 docker run -d --name platform-auth --network "$NETWORK" -p 8001:8001 "${SECURE[@]}" \

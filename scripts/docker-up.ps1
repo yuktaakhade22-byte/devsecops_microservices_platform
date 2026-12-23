@@ -81,9 +81,32 @@ if (-not $existingNet) {
     docker network create $Network | Out-Null
 }
 
-$existingVol = docker volume ls --format "{{.Name}}" | Where-Object { $_ -eq "platform-pgdata" }
-if (-not $existingVol) {
-    docker volume create platform-pgdata | Out-Null
+foreach ($vol in @("platform-pgdata", "platform-rabbitdata")) {
+    $existingVol = docker volume ls --format "{{.Name}}" | Where-Object { $_ -eq $vol }
+    if (-not $existingVol) {
+        docker volume create $vol | Out-Null
+    }
+}
+
+function Wait-RabbitMqReady {
+    param(
+        [string]$Name = "platform-rabbit",
+        [int]$MaxAttempts = 90
+    )
+    for ($i = 0; $i -lt $MaxAttempts; $i++) {
+        $running = docker inspect -f '{{.State.Running}}' $Name 2>$null
+        if ($running -ne "true") {
+            Write-Host "RabbitMQ container exited before becoming ready:" -ForegroundColor Red
+            docker logs --tail=200 $Name 2>&1
+            throw "RabbitMQ container is not running"
+        }
+        docker exec -u rabbitmq $Name rabbitmq-diagnostics -q ping 2>$null | Out-Null
+        if ($LASTEXITCODE -eq 0) { return }
+        Start-Sleep -Seconds 2
+    }
+    Write-Host "RabbitMQ did not become ready within $($MaxAttempts * 2)s:" -ForegroundColor Red
+    docker logs --tail=200 $Name 2>&1
+    throw "RabbitMQ did not become ready in time"
 }
 
 function Ensure-Removed([string]$Name) {
@@ -107,7 +130,13 @@ docker run -d --name platform-postgres --network $Network `
     -v platform-pgdata:/var/lib/postgresql/data `
     $PostgresImage | Out-Null
 
+docker run --rm --user root `
+    -v platform-rabbitdata:/var/lib/rabbitmq `
+    --entrypoint sh $RabbitImage `
+    -c 'chown -R rabbitmq:rabbitmq /var/lib/rabbitmq && chmod 700 /var/lib/rabbitmq; if [ -f /var/lib/rabbitmq/.erlang.cookie ]; then chown rabbitmq:rabbitmq /var/lib/rabbitmq/.erlang.cookie && chmod 400 /var/lib/rabbitmq/.erlang.cookie; fi' | Out-Null
+
 docker run -d --name platform-rabbit --network $Network `
+    -v platform-rabbitdata:/var/lib/rabbitmq `
     -e RABBITMQ_DEFAULT_USER=platform `
     -e RABBITMQ_DEFAULT_PASS=$RabbitPassword `
     $RabbitImage | Out-Null
@@ -122,13 +151,7 @@ for ($i = 0; $i -lt 60; $i++) {
 if (-not $ready) { throw "PostgreSQL did not become ready in time" }
 
 Write-Host "Waiting for RabbitMQ..."
-$ready = $false
-for ($i = 0; $i -lt 60; $i++) {
-    docker exec platform-rabbit rabbitmq-diagnostics -q ping 2>$null | Out-Null
-    if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-    Start-Sleep -Seconds 2
-}
-if (-not $ready) { throw "RabbitMQ did not become ready in time" }
+Wait-RabbitMqReady -Name "platform-rabbit" -MaxAttempts 90
 
 $Secure = @(
     "--read-only",

@@ -43,12 +43,9 @@ cleanup() {
     echo "========== Docker images =========="
     docker images || true
 
-    echo "========== Docker Compose logs =========="
-    docker compose logs --no-color --tail=150 2>&1 || true
-
-    echo "========== Docker inspection =========="
+    echo "========== Container exit state =========="
     for id in $(docker ps -aq); do
-      docker inspect "$id" || true
+      docker inspect -f 'name={{.Name}} status={{.State.Status}} exit={{.State.ExitCode}}' "$id" 2>/dev/null || true
     done
   fi
 
