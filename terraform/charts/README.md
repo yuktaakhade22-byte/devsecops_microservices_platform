@@ -10,3 +10,5 @@ helm pull oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack \
 ```
 
 Do **not** use `--repo https://prometheus-community.github.io/helm-charts` from networks that cannot reach `release-assets.githubusercontent.com`.
+
+CI Trivy **config** scans skip this directory (upstream prometheus-operator ClusterRole triggers KSV-0056). Platform RBAC is in `charts/platform-security` and app charts.
