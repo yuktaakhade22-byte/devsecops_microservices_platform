@@ -4,6 +4,7 @@ import importlib.util
 import os
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 import bcrypt
 import jwt
@@ -62,9 +63,29 @@ def _docker_available() -> bool:
         return False
 
 
+def _rabbitmq_amqp_url(rabbit: RabbitMqContainer) -> str:
+    params = rabbit.get_connection_params()
+    credentials = params.credentials
+    username = quote(credentials.username, safe="")
+    password = quote(credentials.password, safe="")
+    vhost = quote(params.virtual_host, safe="")
+    return f"amqp://{username}:{password}@{params.host}:{params.port}/{vhost}"
+
+
+def _postgres_connection_url(postgres: PostgresContainer) -> str:
+    url = postgres.get_connection_url()
+    return url.replace("postgresql+psycopg2://", "postgresql://", 1)
+
+
+def _use_testcontainers() -> bool:
+    if os.environ.get("CI_TEST_FALLBACK", "").lower() in ("1", "true", "yes"):
+        return False
+    return _docker_available()
+
+
 @pytest.fixture(scope="session")
 def infra(request, tmp_path_factory):
-    if _docker_available():
+    if _use_testcontainers():
         postgres = PostgresContainer(
             "postgres@sha256:a57ffd0e539298e6b2e911f39ca6346960ab643ab641953477396810638ff8bb"
         )
@@ -75,8 +96,8 @@ def infra(request, tmp_path_factory):
         rabbit.start()
         try:
             yield {
-                "database_url": postgres.get_connection_url(),
-                "rabbitmq_url": rabbit.get_amqp_url(),
+                "database_url": _postgres_connection_url(postgres),
+                "rabbitmq_url": _rabbitmq_amqp_url(rabbit),
                 "backend": "docker",
             }
         finally:

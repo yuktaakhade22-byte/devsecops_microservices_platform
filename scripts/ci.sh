@@ -8,6 +8,10 @@ TRIVY_IMAGE="${TRIVY_IMAGE:?}"
 HELM_VERSION="${HELM_VERSION:?}"
 HELM_SHA256="${HELM_SHA256:?}"
 
+# GitHub Actions: fast sqlite/memory tests; Docker stack is covered by smoke below.
+export CI_TEST_FALLBACK="${CI_TEST_FALLBACK:-${GITHUB_ACTIONS:+1}}"
+export CI_TEST_FALLBACK="${CI_TEST_FALLBACK:-0}"
+
 python -m pip install -r requirements-dev.txt
 pytest -q
 pip-audit -r requirements.txt
