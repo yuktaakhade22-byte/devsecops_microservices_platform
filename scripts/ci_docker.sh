@@ -13,13 +13,28 @@ if ! command -v jq >/dev/null || ! command -v curl >/dev/null; then
   sudo apt-get install -y -qq jq curl
 fi
 
-# Generate CI credentials
-export POSTGRES_PASSWORD="${CI_POSTGRES_PASSWORD:-$(openssl rand -hex 32)}"
-export RABBITMQ_PASSWORD="${CI_RABBITMQ_PASSWORD:-$(openssl rand -hex 32)}"
-export DEMO_PASSWORD="${CI_DEMO_PASSWORD:-$(openssl rand -hex 24)}"
+# Generate CI credentials (treat empty secrets as unset so hash and login stay aligned)
+if [[ -n "${CI_POSTGRES_PASSWORD:-}" ]]; then
+  export POSTGRES_PASSWORD="$CI_POSTGRES_PASSWORD"
+else
+  export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+fi
+if [[ -n "${CI_RABBITMQ_PASSWORD:-}" ]]; then
+  export RABBITMQ_PASSWORD="$CI_RABBITMQ_PASSWORD"
+else
+  export RABBITMQ_PASSWORD="$(openssl rand -hex 32)"
+fi
+if [[ -n "${CI_DEMO_PASSWORD:-}" ]]; then
+  export DEMO_PASSWORD="$CI_DEMO_PASSWORD"
+else
+  export DEMO_PASSWORD="$(openssl rand -hex 24)"
+fi
 
 python scripts/ci_prepare_secrets.py
-export AUTH_DEMO_PASSWORD_HASH="$(cat keys/.ci_auth_hash)"
+export AUTH_DEMO_PASSWORD_HASH="$(tr -d '\n' < keys/.ci_auth_hash)"
+
+python -c "import bcrypt; from pathlib import Path; import os; d=os.environ['DEMO_PASSWORD'].encode(); h=Path('keys/.ci_auth_hash').read_text().strip().encode(); raise SystemExit('DEMO_PASSWORD does not match auth hash') if not bcrypt.checkpw(d,h) else None"
+echo "verified demo password matches auth container hash"
 
 chmod +x scripts/docker-up.sh scripts/docker-down.sh scripts/smoke-test.sh
 

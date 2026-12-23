@@ -84,10 +84,6 @@ jobs:
             docker logs --tail=100 "$id" 2>&1 || true
           done
 
-          echo "========== Docker Compose =========="
-          docker compose ls -a || true
-          docker compose logs --no-color --tail=100 || true
-
       - name: CI success
         if: success()
         run: echo "All application, security and infrastructure checks passed."
