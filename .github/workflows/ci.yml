@@ -1,3 +1,4 @@
+
 name: ci
 
 on:
@@ -22,18 +23,61 @@ jobs:
   ci:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with:
           terraform_version: 1.17.3
           terraform_wrapper: false
-      - run: chmod +x scripts/ci.sh && ./scripts/ci.sh
+
+      - name: Verify Docker
+        run: |
+          docker --version
+          docker compose version
+          docker info
+
+      - name: Verify application, security, Terraform and Helm
+        run: |
+          chmod +x scripts/ci_verify.sh
+          ./scripts/ci_verify.sh
+
+      - name: Docker smoke test and image security scan
         env:
           CI_POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
           CI_RABBITMQ_PASSWORD: ${{ secrets.CI_RABBITMQ_PASSWORD }}
           CI_DEMO_PASSWORD: ${{ secrets.CI_DEMO_PASSWORD }}
+        run: |
+          chmod +x scripts/ci_docker.sh
+          ./scripts/ci_docker.sh
+
+      - name: Docker diagnostics on failure
+        if: failure()
+        run: |
+          echo "========== Docker containers =========="
+          docker ps -a --no-trunc || true
+
+          echo "========== Docker images =========="
+          docker images || true
+
+          echo "========== Docker Compose projects =========="
+          docker compose ls -a || true
+
+          echo "========== Container logs =========="
+          for id in $(docker ps -aq); do
+            echo "Logs for container: $id"
+            docker logs --tail=100 "$id" 2>&1 || true
+          done
+
+      - name: CI result
+        if: success()
+        run: echo "All CI verification and Docker security checks passed."

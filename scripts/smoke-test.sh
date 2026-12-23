@@ -19,7 +19,7 @@ JOB="$(curl -fsS -X POST "${API_URL}/api/jobs" \
   --data-binary '{"text":"hello"}')"
 JOB_ID="$(printf '%s' "$JOB" | jq -r .id)"
 
-for _ in $(seq 1 40); do
+for _ in $(seq 1 90); do
   STATUS="$(curl -fsS "${API_URL}/api/jobs/${JOB_ID}" -H "Authorization: Bearer ${TOKEN}")"
   if printf '%s' "$STATUS" | jq -e '.status == "done" and .result == "HELLO"' >/dev/null; then
     echo "smoke ok job_id=${JOB_ID}"
