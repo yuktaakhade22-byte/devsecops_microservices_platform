@@ -51,7 +51,7 @@ jobs:
           chmod +x scripts/ci_verify.sh
           ./scripts/ci_verify.sh
 
-      - name: Docker smoke test and image security scan
+      - name: Docker smoke test
         env:
           CI_POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
           CI_RABBITMQ_PASSWORD: ${{ secrets.CI_RABBITMQ_PASSWORD }}
@@ -59,6 +59,15 @@ jobs:
         run: |
           chmod +x scripts/ci_docker.sh
           ./scripts/ci_docker.sh
+
+      - name: Trivy image scan
+        env:
+          TRIVY_IMAGE: aquasec/trivy@sha256:2549d88efbca87517ad102cbd43e741624b5ecd04cb86fa17798774f5a80844c
+        run: |
+          for img in platform-auth:local platform-api:local platform-worker:local; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
+              --severity HIGH,CRITICAL --ignore-unfixed --image-src docker --exit-code 1 "$img"
+          done
 
       - name: Docker diagnostics on failure
         if: failure()

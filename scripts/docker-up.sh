@@ -77,6 +77,7 @@ for _ in $(seq 1 90); do
   sleep 2
 done
 docker exec platform-rabbit rabbitmq-diagnostics -q ping
+sleep 5
 
 # Start Auth service
 docker run -d --name platform-auth --network "$NETWORK" -p 8001:8001 "${SECURE[@]}" \
@@ -102,12 +103,14 @@ docker run -d --name platform-worker --network "$NETWORK" -p 8002:8002 "${SECURE
 # Wait for application readiness
 for _ in $(seq 1 90); do
   curl -fsS http://127.0.0.1:8001/health/ready >/dev/null &&
-    curl -fsS http://127.0.0.1:8000/health/ready >/dev/null && break
+    curl -fsS http://127.0.0.1:8000/health/ready >/dev/null &&
+    curl -fsS http://127.0.0.1:8002/health/ready >/dev/null && break
   sleep 2
 done
 
 curl -fsS http://127.0.0.1:8001/health/ready >/dev/null
 curl -fsS http://127.0.0.1:8000/health/ready >/dev/null
+curl -fsS http://127.0.0.1:8002/health/ready >/dev/null
 
 echo "started auth:8001 api:8000 worker:8002"
 ```

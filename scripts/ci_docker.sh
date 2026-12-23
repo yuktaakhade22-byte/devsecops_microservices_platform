@@ -66,18 +66,4 @@ echo "========== Starting application containers =========="
 echo "========== Running smoke tests =========="
 ./scripts/smoke-test.sh
 
-echo "========== Scanning Docker images =========="
-for img in platform-auth:local platform-api:local platform-worker:local; do
-  echo "Scanning image: $img"
-
-  docker run --rm \
-    -v /var/run/docker.sock:/var/run/docker.sock \
-    "$TRIVY_IMAGE" image \
-    --severity HIGH,CRITICAL \
-    --ignore-unfixed \
-    --image-src docker \
-    --exit-code 1 \
-    "$img"
-done
-
-echo "========== Docker smoke tests and image scans passed =========="
+echo "========== Docker smoke tests passed =========="
