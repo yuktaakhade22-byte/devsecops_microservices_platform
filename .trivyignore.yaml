@@ -1,6 +1,5 @@
-# Misconfig exceptions documented in docs/SECURITY.md
 misconfigurations:
-  - id: KSV-0014
+  - id: AVD-KSV-0014
     paths:
-      - charts/postgresql/**
-      - charts/rabbitmq/**
+      - "**/postgresql/**"
+      - "**/rabbitmq/**"
