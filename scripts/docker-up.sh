@@ -48,8 +48,17 @@ docker run -d --name platform-rabbit --network "$NETWORK" \
   -e RABBITMQ_DEFAULT_USER=platform -e RABBITMQ_DEFAULT_PASS="$RABBITMQ_PASSWORD" \
   "$RABBITMQ_IMAGE"
 
-for _ in $(seq 1 60); do docker exec platform-postgres pg_isready -U platform -d platform && break; sleep 2; done
-for _ in $(seq 1 60); do docker exec platform-rabbit rabbitmq-diagnostics -q ping && break; sleep 2; done
+for _ in $(seq 1 90); do
+  docker exec platform-postgres pg_isready -U platform -d platform >/dev/null 2>&1 && break
+  sleep 2
+done
+docker exec platform-postgres pg_isready -U platform -d platform
+
+for _ in $(seq 1 90); do
+  docker exec platform-rabbit rabbitmq-diagnostics -q ping >/dev/null 2>&1 && break
+  sleep 2
+done
+docker exec platform-rabbit rabbitmq-diagnostics -q ping
 
 docker run -d --name platform-auth --network "$NETWORK" -p 8001:8001 "${SECURE[@]}" \
   -e DATABASE_URL="$DB_URL" -e JWT_ISSUER -e JWT_AUDIENCE \
@@ -68,5 +77,13 @@ docker run -d --name platform-api --network "$NETWORK" -p 8000:8000 "${SECURE[@]
 docker run -d --name platform-worker --network "$NETWORK" -p 8002:8002 "${SECURE[@]}" \
   -e DATABASE_URL="$DB_URL" -e RABBITMQ_URL="$MQ_URL" -e RABBITMQ_RECONNECT_SECONDS=2 -e LOG_LEVEL \
   platform-worker:local
+
+for _ in $(seq 1 90); do
+  curl -fsS http://127.0.0.1:8001/health/ready >/dev/null &&
+    curl -fsS http://127.0.0.1:8000/health/ready >/dev/null && break
+  sleep 2
+done
+curl -fsS http://127.0.0.1:8001/health/ready >/dev/null
+curl -fsS http://127.0.0.1:8000/health/ready >/dev/null
 
 echo "started auth:8001 api:8000 worker:8002"

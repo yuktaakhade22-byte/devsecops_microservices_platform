@@ -34,7 +34,7 @@
 | Local image Trivy (WSL) | **api**, **auth**, **worker** scanned (Trivy 0.77, `--image-src docker`): **0 HIGH/CRITICAL** (ignore-unfixed) — `docs/scans/trivy-summary.md`, `trivy-*.txt`. JSON reports are gitignored; CI scans images every push. |
 | Base OS CVEs (possible on slim/alpine) | Prefer digest bumps; track under `docs/scans/`. Do not claim clean without a report. |
 | Secret scanner in CI | Blocks on committed secrets (skips `.git`, `.venv`, `docs/scans`, `tests`). |
-| Trivy config in CI | Scans `charts/` and `terraform/*.tf` only; **skips** `terraform/charts/` vendored kube-prometheus-stack (upstream operator RBAC KSV-0056). |
+| Trivy config in CI | Scans `charts/` and `terraform/*.tf` only; **skips** `terraform/charts/` vendored kube-prometheus-stack (KSV-0056). `.trivyignore.yaml` documents KSV-0014 on data charts (Postgres/RabbitMQ need writable data dirs). |
 
 ### Config / platform
 

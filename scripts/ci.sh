@@ -19,9 +19,11 @@ pip-audit -r requirements.txt
 docker run --rm -v "$PWD:/repo:ro" "$TRIVY_IMAGE" fs --scanners secret --exit-code 1 \
   --skip-dirs .git --skip-dirs .venv --skip-dirs docs/scans --skip-dirs tests /repo
 # Config scan (one path per invocation; Trivy rejects multiple targets).
-docker run --rm -v "$PWD:/repo:ro" "$TRIVY_IMAGE" config --severity HIGH,CRITICAL --exit-code 1 /repo/charts
+docker run --rm -v "$PWD:/repo:ro" -w /repo "$TRIVY_IMAGE" config \
+  --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yaml /repo/charts
 for f in terraform/*.tf; do
-  docker run --rm -v "$PWD:/repo:ro" "$TRIVY_IMAGE" config --severity HIGH,CRITICAL --exit-code 1 "/repo/$f"
+  docker run --rm -v "$PWD:/repo:ro" -w /repo "$TRIVY_IMAGE" config \
+    --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yaml "/repo/$f"
 done
 
 terraform -chdir=terraform fmt -check -recursive
