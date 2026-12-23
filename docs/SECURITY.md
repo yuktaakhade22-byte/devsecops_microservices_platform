@@ -45,15 +45,15 @@
 
 ## Prove denials
 
-Live Kind cluster with apps deployed:
+On **WSL2** with a live Kind cluster and platform Helm releases deployed, `scripts/prove-security.sh` was run and finished with **0 fails, 0 errors**. Terminal evidence: `docs/screenshots/07-prove-security.png` (see also the Kind/smoke rows in the root [README](../README.md) honest-status table).
+
+**Image / commit caveat:** Application and CI-related code changed on `main` after that cluster session (for example Docker smoke scripts and auth deploy env fixes). Unless you rebuild, reload images, redeploy to Kind, and run the script again, treat this proof as covering the **images that were running at capture time**, not necessarily the current commit. Re-run `prove-security.sh` after material chart, NetworkPolicy, or image changes.
 
 ```bash
 export KUBECONFIG="$(terraform -chdir=terraform output -raw kubeconfig_path)"
 chmod +x scripts/prove-security.sh
 ./scripts/prove-security.sh
 ```
-
-**Not executed on the authoring host** (no Docker/Kind). Treat CI + this script as the proof path when the cluster is up.
 
 ## Remaining risks
 
@@ -97,9 +97,9 @@ Do **not** keep long-lived passwords in shell history or git. For production:
 | CI | Inject secrets via the CI secret store; mask logs (`::add-mask::` pattern already used in this repo’s smoke job). |
 | Local scripts | `helm-deploy.sh` creates Secrets from env vars for Kind only — replace with ESO/Vault in real environments. |
 
-## Screenshots to take
+## Screenshots (assessment evidence)
 
-Capture these when Docker/Kind is available (evidence for the assessment). Store outside git or under a private evidence folder — do **not** commit secrets visible in UIs.
+PNG set is committed under `docs/screenshots/` (`docs/screenshots/README.md` maps files to checks). Regenerate after major cluster or UI changes. Do **not** include credentials or tokens visible in UIs when recapturing.
 
 | # | Screenshot | How |
 |---|------------|-----|

@@ -191,7 +191,7 @@ Supported stables published **≥ 2 weeks** before this date. Kind node image di
 - Per-workload ServiceAccount with **empty** Role rules and `automountServiceAccountToken: false` (Secrets via kubelet mount only — no API `get`).
 - Read-only `platform-operator` Role in `app` (pods, pods/log, deployments).
 - PSS restricted on `app`/`data`; default-deny NetworkPolicies + explicit allows.
-- Proof script: `scripts/prove-security.sh` (not run on authoring host — no Kind).
+- Proof script: `scripts/prove-security.sh` — ran on WSL2 Kind (**0 fails / 0 errors**); see `docs/screenshots/07-prove-security.png`. App/CI code changed after that run; re-run on Kind after redeploy to refresh images ([SECURITY.md](docs/SECURITY.md) caveat).
 
 ### Phase 4 — Observability
 
@@ -220,7 +220,7 @@ Supported stables published **≥ 2 weeks** before this date. Kind node image di
 | helm lint (all charts)        | Ran OK (low-RAM / RBAC pass) |
 | GitHub Actions CI             | Passing on `main` (verify + Docker smoke + Trivy images) |
 | pytest / pip-audit            | CI + local `scripts/ci_verify.sh` |
-| Kind cluster (WSL)            | Ran — `prove-security.sh` OK; PNG evidence under `docs/screenshots/` |
+| Kind cluster (WSL)            | Ran — `prove-security.sh` **0 fails / 0 errors**; PNGs under `docs/screenshots/` (proof vs current `main` images only after redeploy — see SECURITY.md) |
 | Trivy (api, auth, worker)     | **0 HIGH/CRITICAL** each — `docs/scans/trivy-summary.md` |
 | End-to-end smoke              | Ran on Kind — `DEMO_PASSWORD=demo`, `scripts/smoke-test.sh` (see `scripts/sync-auth-demo-hash.sh` if login 401) |
 | Grafana/Prometheus UI         | Cluster had metrics; datasource recovered after malformed SQLite — see `docs/observability.md` |
