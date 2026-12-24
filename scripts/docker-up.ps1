@@ -72,19 +72,10 @@ $DbUrl = "postgresql://platform:${PostgresPassword}@platform-postgres:5432/platf
 $MqUrl = "amqp://platform:${RabbitPassword}@platform-rabbit:5672/"
 
 $PythonImage = "python@sha256:139b4d7d7a59d354cc889099e972f4b3e1652b71ee03209024e74c76660d8ac7"
-Write-Host "Building service images (services/Dockerfile)..."
-@(
-    @{ App = "auth-service"; Port = 8001; Start = "10s"; Tag = "platform-auth:local" },
-    @{ App = "api-service"; Port = 8000; Start = "10s"; Tag = "platform-api:local" },
-    @{ App = "worker-service"; Port = 8002; Start = "15s"; Tag = "platform-worker:local" }
-) | ForEach-Object {
-    docker build -f services/Dockerfile `
-        --build-arg "PYTHON_IMAGE=$PythonImage" `
-        --build-arg "APP=$($_.App)" `
-        --build-arg "PORT=$($_.Port)" `
-        --build-arg "HEALTH_START=$($_.Start)" `
-        -t $_.Tag .
-}
+Write-Host "Building service images..."
+docker build -f services/auth-service/Dockerfile --build-arg "PYTHON_IMAGE=$PythonImage" -t platform-auth:local .
+docker build -f services/api-service/Dockerfile --build-arg "PYTHON_IMAGE=$PythonImage" -t platform-api:local .
+docker build -f services/worker-service/Dockerfile --build-arg "PYTHON_IMAGE=$PythonImage" -t platform-worker:local .
 
 $existingNet = docker network ls --format "{{.Name}}" | Where-Object { $_ -eq $Network }
 if (-not $existingNet) {

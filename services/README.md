@@ -1,16 +1,15 @@
 # Application services
 
-| Directory | Port | Image tag |
-|-----------|------|-----------|
-| `auth-service/` | 8001 | `platform-auth:*` |
-| `api-service/` | 8000 | `platform-api:*` |
-| `worker-service/` | 8002 | `platform-worker:*` |
+| Folder | Port | Dockerfile |
+|--------|------|------------|
+| `auth-service/` | 8001 | multi-stage: install deps → copy app as user `10001` |
+| `api-service/` | 8000 | same pattern |
+| `worker-service/` | 8002 | same pattern |
 
-Each folder has only `main.py`. Shared code lives in `shared/`. Build all images with:
+Build from repo root:
 
 ```bash
-./scripts/docker-build.sh        # tags :local
-./scripts/docker-build.sh scan   # tags :scan (Trivy evidence)
+./scripts/docker-build.sh
 ```
 
-Uses one `services/Dockerfile`; the Python base is digest-pinned in `config/image-digests.env`.
+Each Dockerfile uses two stages (`deps` + runtime) and one `PYTHON_IMAGE` arg (default digest in `config/image-digests.env`).

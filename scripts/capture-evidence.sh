@@ -32,9 +32,9 @@ scan_image() {
     "$tag"
 }
 
-scan_image api platform-api:scan
-scan_image auth platform-auth:scan
-scan_image worker platform-worker:scan
+scan_image api "platform-api:scan"
+scan_image auth "platform-auth:scan"
+scan_image worker "platform-worker:scan"
 
 python3 - "$SCANS" <<'PY'
 import json

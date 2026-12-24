@@ -34,7 +34,7 @@ Flow: client logs in at `/auth/login` → JWT (RS256) → `POST /api/jobs` → q
 
 ```
 .
-├── services/          # auth, api, worker — main.py each; one shared Dockerfile
+├── services/          # auth, api, worker — main.py + simple multi-stage Dockerfile each
 ├── shared/            # Python library (storage, messaging, JWT, health, metrics)
 ├── charts/            # Helm charts → charts/README.md
 ├── terraform/         # Kind cluster, ingress, cert-manager, monitoring (vendored chart .tgz)
