@@ -21,7 +21,9 @@ Scan locally built images with the Docker engine (`--image-src docker`; Trivy 0.
 ```powershell
 $v = "0.77.0"
 docker run --rm aquasec/trivy:$v version
-docker build -f services/api-service/Dockerfile -t platform-api:scan .
+./scripts/docker-build.sh scan
+# or single service example:
+docker build -f services/Dockerfile --build-arg APP=api-service --build-arg PORT=8000 -t platform-api:scan .
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:$v image --severity HIGH,CRITICAL --ignore-unfixed --image-src docker --format json -o /dev/stdout platform-api:scan > docs/scans/trivy-api.json
 ```
 

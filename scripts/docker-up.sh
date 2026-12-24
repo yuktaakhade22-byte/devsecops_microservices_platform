@@ -52,10 +52,8 @@ wait_rabbitmq_ready() {
   exit 1
 }
 
-# Build application images
-docker build -f services/auth-service/Dockerfile -t platform-auth:local .
-docker build -f services/api-service/Dockerfile -t platform-api:local .
-docker build -f services/worker-service/Dockerfile -t platform-worker:local .
+chmod +x scripts/docker-build.sh
+./scripts/docker-build.sh local
 
 # Create network and persistent volumes
 docker network inspect "$NETWORK" >/dev/null 2>&1 || docker network create "$NETWORK"

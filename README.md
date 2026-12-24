@@ -34,11 +34,11 @@ Flow: client logs in at `/auth/login` → JWT (RS256) → `POST /api/jobs` → q
 
 ```
 .
-├── services/          # auth, api, worker — main.py + Dockerfile each
+├── services/          # auth, api, worker — main.py each; one shared Dockerfile
 ├── shared/            # Python library (storage, messaging, JWT, health, metrics)
 ├── charts/            # Helm charts → charts/README.md
 ├── terraform/         # Kind cluster, ingress, cert-manager, monitoring (vendored chart .tgz)
-├── scripts/           # CI, Docker, Kind deploy, smoke — scripts/README.md
+├── scripts/           # CI, docker-build, smoke, Kind — scripts/README.md
 ├── tests/             # pytest
 ├── config/            # image-digests.env (pinned bases)
 ├── docs/              # index → docs/README.md (security, observability, scans, screenshots)

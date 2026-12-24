@@ -4,7 +4,7 @@
 
 | Control | Where |
 |---------|--------|
-| Multi-stage, non-root (UID 10001), HEALTHCHECK images | `services/*/Dockerfile` |
+| Multi-stage, non-root (UID 10001), HEALTHCHECK images | `services/Dockerfile` + `scripts/docker-build.sh` |
 | Read-only root FS, drop ALL caps, no privilege escalation, seccomp RuntimeDefault | chart values + Docker run flags |
 | Digest-pinned bases / Trivy / data images | `config/image-digests.env` |
 | CI: tests, pip-audit, Trivy secret/config/image, helm lint | `.github/workflows/ci.yml` |

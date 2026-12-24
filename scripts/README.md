@@ -1,38 +1,37 @@
 # Scripts
 
-All paths are from the repository root. Linux/WSL use `.sh`; Windows Docker-only flows use `.ps1` where listed.
+Run from the repository root. See [README.md](../README.md) for setup.
 
-## CI (same as GitHub Actions)
+## Daily use
 
-| Script | Role |
-|--------|------|
-| `ci.sh` | Local full CI: `ci_verify.sh` then `ci_docker.sh` |
-| `ci_verify.sh` | pytest, pip-audit, Trivy fs/secret/config, Terraform, Helm lint |
-| `ci_docker.sh` | Secrets, Docker stack, `smoke-test.sh` |
-| `ci_prepare_secrets.py` | JWT keys, bcrypt hash, GitHub Actions masking |
-| `test_smoke_parse.sh` | Self-test for smoke HTTP/JSON helpers |
+| Script | Purpose |
+|--------|---------|
+| `ci.sh` | Full local CI (verify + Docker smoke) |
+| `docker-build.sh` | Build `platform-{auth,api,worker}` images |
+| `docker-up.sh` / `docker-down.sh` | Start/stop Docker stack (Linux/WSL) |
+| `docker-up.ps1` / `docker-down.ps1` | Same on Windows |
+| `smoke-test.sh` | Login → job → done |
+| `generate_keys_and_env.py` | Local `.env` + JWT keys |
 
-## Docker (no Compose)
+## Kind cluster
 
-| Script | Role |
-|--------|------|
-| `docker-up.sh` / `docker-up.ps1` | Build images, start Postgres/RabbitMQ/apps |
-| `docker-down.sh` / `docker-down.ps1` | Remove platform containers |
-| `smoke-test.sh` | Login → job → `done` |
-
-## Kubernetes / Kind
-
-| Script | Role |
-|--------|------|
-| `install-tools.sh` | Pin Terraform, Kind, kubectl, Helm (Linux) |
-| `helm-deploy.sh` | Load images, Helm install platform charts |
+| Script | Purpose |
+|--------|---------|
+| `install-tools.sh` | Terraform, Kind, kubectl, Helm (Linux) |
+| `helm-deploy.sh` | Helm install after `terraform apply` |
 | `prove-security.sh` | NetworkPolicy / RBAC denial checks |
+| `sync-auth-demo-hash.sh` | Fix Kind auth secret when `DEMO_PASSWORD=demo` |
 
-## Setup and evidence
+## CI (GitHub Actions uses these directly)
 
-| Script | Role |
-|--------|------|
-| `generate_keys_and_env.py` | Local `.env` + `keys/` (never commit) |
-| `sync-auth-demo-hash.sh` | Align bcrypt hash when `DEMO_PASSWORD=demo` |
-| `capture-evidence.sh` | Trivy text reports + `trivy-summary.md` |
-| `write_trivy_summary.py` | Used by `capture-evidence.sh` |
+| Script | Purpose |
+|--------|---------|
+| `ci_verify.sh` | Tests, pip-audit, Trivy, Terraform, Helm |
+| `ci_docker.sh` | Secrets, `docker-up.sh`, smoke test |
+| `ci_prepare_secrets.py` | CI keys and bcrypt hash |
+
+## Evidence (optional)
+
+| Script | Purpose |
+|--------|---------|
+| `capture-evidence.sh` | Trivy scans → `docs/scans/` |
